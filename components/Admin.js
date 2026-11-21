@@ -408,10 +408,10 @@ export default function Admin() {
         <h3>Recent tool calls</h3>
         {d.tools.recent.length === 0 ? <p className="empty">No tool has been used yet.</p> : (
           <div className="scroll"><table>
-            <thead><tr><th>When</th><th>Tool</th><th>Used by</th><th>Input</th><th>Result</th><th>Time</th></tr></thead>
+            <thead><tr><th>When</th><th>Tool</th><th>Used by</th><th>Input</th><th>Provider path</th><th>Result</th><th>Time</th></tr></thead>
             <tbody>{d.tools.recent.map((x, i) => (
               <tr key={i}>
-                <td>{ago(x.ts)}</td><td>{safeFrontendText(x.tool)}</td><td>{x.mode === 'build' ? 'SYNTHCODE' : x.mode === 'chat' ? 'ASSISTANT' : ''}</td><td className="muted">{safeFrontendText(x.input)}</td>
+                <td>{ago(x.ts)}</td><td>{safeFrontendText(x.tool)}</td><td>{x.mode === 'build' ? 'SYNTHCODE' : x.mode === 'chat' ? 'ASSISTANT' : ''}</td><td className="muted">{safeFrontendText(x.input)}</td><td className="muted">{safeFrontendText((x.providersTried || []).join(' → ') || x.provider || '—')}</td>
                 <td><span className={'pill ' + (x.ok ? 'ok' : 'bad')}>{x.ok ? 'OK' : 'Failed'}</span>{!x.ok && <div className="muted">{safeFrontendText(x.error)}</div>}</td><td>{x.ms} ms</td>
               </tr>
             ))}</tbody>

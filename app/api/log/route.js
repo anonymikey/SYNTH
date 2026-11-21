@@ -8,7 +8,7 @@ export async function POST(req) {
     const tid = typeof b.tid === 'string' ? b.tid.slice(0, 40) : '';
     const conversationId = typeof b.conversationId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(b.conversationId) ? b.conversationId : '';
     const regeneratedFrom = typeof b.regeneratedFrom === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(b.regeneratedFrom) ? b.regeneratedFrom : '';
-    const id = await addEvent({ mode: b.mode, prompt: clean(b.prompt, 500), reply: clean(b.reply, 600), model: String(b.model || '').slice(0, 80), fb: b.error ? -1 : 0, error: !!b.error, ...(tid ? { tid } : {}), ...(conversationId ? { conversationId } : {}), ...(regeneratedFrom ? { regeneratedFrom } : {}) });
+    const id = await addEvent({ mode: b.mode, prompt: clean(b.prompt, 500), reply: clean(b.reply, 600), model: String(b.model || '').slice(0, 80), fb: b.error ? -1 : 0, error: !!b.error, excludeFromLearning: b.excludeFromLearning === true, ...(tid ? { tid } : {}), ...(conversationId ? { conversationId } : {}), ...(regeneratedFrom ? { regeneratedFrom } : {}) });
     if (b.error && tid) await rating(tid, 0, -1); // an error or formatting slip counts against the model that produced it
     return Response.json({ id });
   } catch { return Response.json({ id: null }); }

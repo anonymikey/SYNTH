@@ -91,7 +91,7 @@ export default function Chat({ seed }) {
       const full = await streamChat({ messages: toApi(baseMessages), system: SYSTEM, mode: 'chat' }, (text) => { latest = text; show(); }, ctl.current.signal, meta, (event) => { tools = applyToolEvent(tools, event); show(); });
       const eventId = await track({
         mode: 'chat', prompt: loggedPrompt, reply: full, model: 'auto', tid: meta.tid,
-        conversationId: getConversationId(), ...(original?.id ? { regeneratedFrom: original.id } : {}),
+        conversationId: getConversationId(), excludeFromLearning: tools.some((tool) => tool.excludeFromLearning === true), ...(original?.id ? { regeneratedFrom: original.id } : {}),
       });
       patchTarget({ id: eventId, complete: true, regenerating: false, fb: 0, feedback: null, ...(original?.id ? { regeneratedFrom: original.id } : {}) });
       taskState = 'completed';
@@ -110,7 +110,7 @@ export default function Chat({ seed }) {
         } else {
           setMsgs(baseMessages);
           setErr(safeFrontendText(error.message.slice(0, 400)));
-          track({ mode: 'chat', prompt: loggedPrompt, reply: '[ERROR] ' + error.message, model: 'auto', error: true, tid: meta.tid, conversationId: getConversationId() });
+          track({ mode: 'chat', prompt: loggedPrompt, reply: '[ERROR] ' + error.message, model: 'auto', error: true, tid: meta.tid, conversationId: getConversationId(), excludeFromLearning: tools.some((tool) => tool.excludeFromLearning === true) });
         }
       }
     } finally {
