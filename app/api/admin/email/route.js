@@ -1,5 +1,5 @@
 import { isAdmin } from '../../../../lib/auth';
-import { emailConfigured, fromAddress, contactInbox, sendBulk } from '../../../../lib/email';
+import { emailConfigured, fromAddress, updateFrom, contactInbox, sendBulk } from '../../../../lib/email';
 import { listSubscribers } from '../../../../lib/subscribers';
 import { announcementEmail, updateEmail } from '../../../../lib/email-templates';
 import { updates, getUpdate } from '../../../dev-updates/data';
@@ -13,6 +13,7 @@ export async function GET() {
   return Response.json({
     configured: emailConfigured(),
     from: fromAddress(),
+    updateFrom: updateFrom(),
     inbox: contactInbox(),
     counts: {
       total: subscribers.length,
@@ -36,7 +37,7 @@ export async function POST(req) {
     if (!update) return Response.json({ error: 'Choose an update to send.' }, { status: 400 });
     const people = subscribers.filter((person) => person.topics?.includes('updates'));
     if (!people.length) return Response.json({ ok: true, sent: 0, failed: 0, total: 0 });
-    const result = await sendBulk({ recipients: people, build: (person) => updateEmail(update, { token: person.token }), limit: 300 });
+    const result = await sendBulk({ recipients: people, build: (person) => updateEmail(update, { token: person.token }), limit: 300, from: updateFrom() });
     return Response.json({ ok: result.ok, sent: result.sent, failed: result.failed, total: result.total, ...(result.error ? { error: result.error } : {}) });
   }
 

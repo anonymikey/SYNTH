@@ -129,7 +129,10 @@ test('the Node adapter rejects unapproved actions before calling the private wor
 
 test('Vercel keeps Next.js public, the Python service private, and the learning cron intact', () => {
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
-  assert.deepEqual(config.crons, [{ path: '/api/cron/learn', schedule: '0 3 * * *' }]);
+  assert.deepEqual(config.crons, [
+    { path: '/api/cron/learn', schedule: '0 3 * * *' },
+    { path: '/api/cron/updates', schedule: '0 9 * * *' },
+  ]);
   assert.equal(config.services.synth_frontend.root, '.');
   assert.equal(config.services.synth_frontend.framework, 'nextjs');
   assert.deepEqual(config.services.synth_frontend.bindings, [{ type: 'service', service: 'agent_reach', format: 'url', env: 'AGENT_REACH_URL' }]);

@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/learn",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/updates",
+      "schedule": "0 9 * * *"
     }
   ],
   "services": {

@@ -12,6 +12,7 @@ const subscribeRoute = read('../app/api/subscribe/route.js');
 const unsubscribeRoute = read('../app/api/unsubscribe/route.js');
 const contactRoute = read('../app/api/contact/route.js');
 const adminRoute = read('../app/api/admin/email/route.js');
+const updatesCron = read('../app/api/cron/updates/route.js');
 const notify = read('../lib/status-notify.js');
 
 test('the public status route defers outage email until after the response', () => {
@@ -83,5 +84,17 @@ test('the admin email route is authenticated before it reads a body or sends any
   assert.match(adminRoute, /updateEmail\(update, \{ token: person\.token \}\)/);
   assert.match(adminRoute, /announcementEmail\(\{ subject, message, token: person\.token \}\)/);
   assert.match(adminRoute, /limit: 300/);
+  assert.match(adminRoute, /from: updateFrom\(\)/, 'Dev update mail goes out under the Mike sender');
   assert.doesNotMatch(adminRoute, /subscribers\.map\(\(person\) => person\.email\)[\s\S]{0,40}sendBulk/, 'recipients are mailed one at a time');
+});
+
+test('the Dev update cron mails once, stays behind CRON_SECRET and never re-sends the archive', () => {
+  assert.ok(updatesCron.indexOf('Unauthorized') < updatesCron.indexOf('const ordered'), 'auth is checked before anything is read');
+  assert.match(updatesCron, /Bearer \$\{process\.env\.CRON_SECRET\}/);
+  assert.match(updatesCron, /firstRun \? \[newest\]/, 'the first run baselines the archive');
+  assert.match(updatesCron, /from: updateFrom\(\)/);
+  assert.match(updatesCron, /if \(result\.ok\)/, 'a failed send must not be recorded, so it retries');
+  assert.match(updatesCron, /getMeta\('updatesSent'\)/);
+  assert.match(updatesCron, /limit: RECIPIENT_LIMIT/);
+  assert.match(updatesCron, /listSubscribers\(\{ topic: 'updates' \}\)/);
 });

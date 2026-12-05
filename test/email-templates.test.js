@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 process.env.SYNTH_SITE_URL = 'https://synth.anonymiketech.space';
 const { statusEmail, updateEmail, announcementEmail, contactEmail } = await import('../lib/email-templates.js');
-const { siteUrl, fromAddress, emailConfigured, DEFAULT_FROM, DEFAULT_SITE_ORIGIN } = await import('../lib/email.js');
+const { siteUrl, fromAddress, updateFrom, emailConfigured, DEFAULT_FROM, DEFAULT_UPDATE_FROM, DEFAULT_SITE_ORIGIN } = await import('../lib/email.js');
 
 const SITE = 'https://synth.anonymiketech.space';
 
@@ -16,6 +16,34 @@ test('site links use the public site origin and senders default to the mail subd
   process.env.RESEND_API_KEY = 'test-key';
   assert.equal(emailConfigured(), true);
   delete process.env.RESEND_API_KEY;
+});
+
+test('Dev update mail is signed "Mike From Resend" and every mail carries the branded animated shell', () => {
+  assert.equal(DEFAULT_UPDATE_FROM, 'Mike From Resend <hello@mail.synth.anonymiketech.space>');
+  assert.equal(updateFrom(), DEFAULT_UPDATE_FROM);
+  process.env.RESEND_UPDATE_FROM = 'Mike <mike@example.com>';
+  assert.equal(updateFrom(), 'Mike <mike@example.com>', 'RESEND_UPDATE_FROM overrides the update sender');
+  delete process.env.RESEND_UPDATE_FROM;
+  assert.match(DEFAULT_FROM, /^SYNTH </, 'status and system mail keep the SYNTH name');
+
+  const update = { slug: 'faster-routing', title: 'Faster routing', date: '2026-11-02', summary: 'Fallbacks now start sooner.', tags: ['New', 'Routing'], content: ['Shorter timeouts.', 'Better logs.'] };
+  const mails = [
+    updateEmail(update, { token: 'tok' }),
+    statusEmail({ state: 'outage', services: [{ label: 'SYNTHCODE', state: 'outage' }], token: 'tok' }),
+    announcementEmail({ subject: 'Hi', message: 'Body text.', token: 'tok' }),
+    contactEmail({ name: 'Ana', email: 'ana@example.com', subject: 'Hi', message: 'Body' }),
+  ];
+  for (const mail of mails) {
+    assert.match(mail.html, /@keyframes synthRise/);
+    assert.match(mail.html, /@keyframes synthPulse/);
+    assert.match(mail.html, /prefers-reduced-motion:reduce/);
+    assert.match(mail.html, /linear-gradient\(115deg,#4f7cff/);
+    assert.match(mail.html, /color-scheme" content="dark/);
+    assert.doesNotMatch(mail.html, /animation-fill-mode|animation:[^";]*both/, 'content must stay visible when a client strips motion');
+  }
+  const branded = updateEmail(update, { token: 'tok' });
+  assert.match(branded.html, /SYNTH · Dev update/);
+  assert.match(branded.html, /New &nbsp;·&nbsp; Routing/);
 });
 
 test('outage and resolution templates carry the right subject, link and unsubscribe token', () => {
