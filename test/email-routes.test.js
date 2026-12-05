@@ -88,6 +88,20 @@ test('the admin email route is authenticated before it reads a body or sends any
   assert.doesNotMatch(adminRoute, /subscribers\.map\(\(person\) => person\.email\)[\s\S]{0,40}sendBulk/, 'recipients are mailed one at a time');
 });
 
+test('the admin test send mails one sample of each template to the typed address from the real senders', () => {
+  const start = adminRoute.indexOf("action === 'test'");
+  assert.ok(start > -1, 'the test action is missing');
+  const block = adminRoute.slice(start, adminRoute.indexOf("action === 'send'"));
+  assert.match(block, /validEmail\(to\)/);
+  assert.match(block, /statusEmail\(\{ \.\.\.SAMPLE_STATUS, token \}\)/);
+  assert.match(block, /\['Dev update', updateFrom\(\), updateEmail\(sample, \{ token \}\)\]/, 'the Dev update sample uses the Mike sender');
+  assert.match(block, /\['Status notice', fromAddress\(\)/);
+  assert.match(block, /\['Announcement', fromAddress\(\)/);
+  assert.match(block, /\['Contact copy', fromAddress\(\)/);
+  assert.match(block, /sendEmail\(\{ to, subject: mail\.subject/);
+  assert.doesNotMatch(block, /sendBulk|listSubscribers|subscribers\.map/, 'a test send can only reach the typed address');
+});
+
 test('the Dev update cron mails once, stays behind CRON_SECRET and never re-sends the archive', () => {
   assert.ok(updatesCron.indexOf('Unauthorized') < updatesCron.indexOf('const ordered'), 'auth is checked before anything is read');
   assert.match(updatesCron, /Bearer \$\{process\.env\.CRON_SECRET\}/);

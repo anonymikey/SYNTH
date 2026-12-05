@@ -1,8 +1,24 @@
 import { isAdmin } from '../../../../lib/auth';
-import { emailConfigured, fromAddress, updateFrom, contactInbox, sendBulk } from '../../../../lib/email';
-import { listSubscribers } from '../../../../lib/subscribers';
-import { announcementEmail, updateEmail } from '../../../../lib/email-templates';
+import { emailConfigured, fromAddress, updateFrom, contactInbox, sendBulk, sendEmail } from '../../../../lib/email';
+import { listSubscribers, validEmail } from '../../../../lib/subscribers';
+import { announcementEmail, contactEmail, statusEmail, updateEmail } from '../../../../lib/email-templates';
 import { updates, getUpdate } from '../../../dev-updates/data';
+
+// A test send uses fixed sample content and one typed address, so it can never mail the subscriber list.
+const SAMPLE_STATUS = {
+  state: 'outage',
+  previous: 'operational',
+  services: [{ label: 'SYNTHCODE', state: 'outage' }, { label: 'SYNTH Image Master', state: 'degraded' }],
+};
+const SAMPLE_ANNOUNCEMENT = {
+  subject: 'Sample announcement from SYNTH',
+  message: 'This is a sample of the branded SYNTH announcement template, sent from the same sender as a real one.\n\nUse it to check the palette, gradient, panels and motion in your inbox. Nothing was sent to your subscribers.',
+};
+const SAMPLE_CONTACT = {
+  name: 'Sample sender',
+  subject: 'Sample contact message',
+  message: 'This is a sample of the contact-form notification.\nReal messages are delivered to the configured contact inbox.',
+};
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -39,6 +55,37 @@ export async function POST(req) {
     if (!people.length) return Response.json({ ok: true, sent: 0, failed: 0, total: 0 });
     const result = await sendBulk({ recipients: people, build: (person) => updateEmail(update, { token: person.token }), limit: 300, from: updateFrom() });
     return Response.json({ ok: result.ok, sent: result.sent, failed: result.failed, total: result.total, ...(result.error ? { error: result.error } : {}) });
+  }
+
+  if (action === 'test') {
+    const to = String(body.to || '').trim().toLowerCase();
+    if (!validEmail(to)) return Response.json({ error: 'Enter a valid email address.' }, { status: 400 });
+    const sample = updates[0];
+    if (!sample) return Response.json({ error: 'No published update to sample.' }, { status: 400 });
+    const token = subscribers.find((person) => person.email === to)?.token;
+    const messages = [
+      ['Status notice', fromAddress(), statusEmail({ ...SAMPLE_STATUS, token })],
+      ['Dev update', updateFrom(), updateEmail(sample, { token })],
+      ['Announcement', fromAddress(), announcementEmail({ ...SAMPLE_ANNOUNCEMENT, token })],
+      ['Contact copy', fromAddress(), contactEmail({ ...SAMPLE_CONTACT, email: to })],
+    ];
+    const failures = [];
+    let sent = 0;
+    for (const [template, from, mail] of messages) {
+      const result = await sendEmail({ to, subject: mail.subject, html: mail.html, text: mail.text, from });
+      if (result.ok) sent++;
+      else failures.push(`${template}: ${result.error}`);
+    }
+    return Response.json({
+      ok: failures.length === 0,
+      sent,
+      failed: failures.length,
+      total: messages.length,
+      to,
+      from: fromAddress(),
+      updateFrom: updateFrom(),
+      ...(failures.length ? { error: failures[0] } : {}),
+    });
   }
 
   if (action === 'send') {

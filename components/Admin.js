@@ -101,6 +101,7 @@ function MailSection({ active }) {
   const [busy, setBusy] = useState('');
   const [draft, setDraft] = useState({ subject: '', message: '' });
   const [slug, setSlug] = useState('');
+  const [testTo, setTestTo] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -150,6 +151,25 @@ function MailSection({ active }) {
     } finally { setBusy(''); load(); }
   }
 
+  async function sendTest(event) {
+    event.preventDefault();
+    const to = testTo.trim();
+    if (!to || busy) return;
+    setBusy('test'); setStatus('');
+    try {
+      const response = await post('/api/admin/email', { action: 'test', to });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'The test email could not be sent.');
+      const updateSender = safeFrontendText(result.updateFrom || data?.updateFrom || '');
+      const systemSender = safeFrontendText(result.from || data?.from || '');
+      setStatus(result.failed
+        ? `Sent ${result.sent} of ${result.total} samples to ${to}; ${result.failed} failed. ${safeFrontendText(result.error || '')}`.trim()
+        : `Sent ${result.sent} samples to ${to}. Dev update sample: ${updateSender}. Status, announcement and contact: ${systemSender}.`);
+    } catch (failure) {
+      setStatus(`Test failed: ${safeFrontendText(failure.message || failure)}`);
+    } finally { setBusy(''); }
+  }
+
   if (!loaded && active) return <section><p className="empty">Loading subscribers…</p></section>;
   if (error) return <section><p className="err">{error}</p></section>;
   if (!data) return <section><p className="empty">Open this section to load email subscribers.</p></section>;
@@ -184,7 +204,16 @@ function MailSection({ active }) {
           <span className="muted">Each subscriber gets their own email with an unsubscribe link. Up to 300 per send.</span>
         </div>
       </form>
-      <p className={/failed|not configured/i.test(status) ? 'err' : 'note'} role="status" aria-live="polite">{status}</p>
+
+      <h3>Send test email</h3>
+      <form className="admin-mail-compose" onSubmit={sendTest}>
+        <input type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" aria-label="Test recipient address" value={testTo} onChange={(event) => setTestTo(event.target.value)} maxLength={254} disabled={busy === 'test'} />
+        <div className="row">
+          <button className="primary" disabled={!data.configured || !!busy || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testTo.trim())}>{busy === 'test' ? 'Sending…' : 'Send test email'}</button>
+          <span className="muted">Sends four samples to that address only: status notice, Dev update, announcement and contact copy. The Dev update goes out as the Mike sender, the other three as the SYNTH sender. Subscribers are not mailed.</span>
+        </div>
+      </form>
+      <p className={/failed|not configured|could not/i.test(status) ? 'err' : 'note'} role="status" aria-live="polite">{status}</p>
 
       <h3>Subscribers</h3>
       {data.subscribers.length === 0 ? <p className="empty">No subscribers yet.</p> : (

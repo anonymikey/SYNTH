@@ -18,8 +18,8 @@ test('site links use the public site origin and senders default to the mail subd
   delete process.env.RESEND_API_KEY;
 });
 
-test('Dev update mail is signed "Mike From Resend" and every mail carries the branded animated shell', () => {
-  assert.equal(DEFAULT_UPDATE_FROM, 'Mike From Resend <hello@mail.synth.anonymiketech.space>');
+test('Dev update mail is signed "Mike From SYNTH" and every mail carries the branded animated shell', () => {
+  assert.equal(DEFAULT_UPDATE_FROM, 'Mike From SYNTH <hello@mail.synth.anonymiketech.space>');
   assert.equal(updateFrom(), DEFAULT_UPDATE_FROM);
   process.env.RESEND_UPDATE_FROM = 'Mike <mike@example.com>';
   assert.equal(updateFrom(), 'Mike <mike@example.com>', 'RESEND_UPDATE_FROM overrides the update sender');

@@ -182,7 +182,7 @@ SYNTH can email people who ask for it. Email is optional: without `RESEND_API_KE
 
 - `RESEND_API_KEY` — from resend.com/api-keys.
 - `RESEND_FROM` — a sender on the domain verified in Resend. SYNTH sends from `mail.synth.anonymiketech.space`, so the default is `SYNTH <hello@mail.synth.anonymiketech.space>`.
-- `RESEND_UPDATE_FROM` — optional; the sender name used for Dev update mail only. It defaults to `Mike From Resend <hello@mail.synth.anonymiketech.space>`; status, announcement and contact mail keep `RESEND_FROM`.
+- `RESEND_UPDATE_FROM` — optional; the sender name used for Dev update mail only. It defaults to `Mike From SYNTH <hello@mail.synth.anonymiketech.space>`; status, announcement and contact mail keep `RESEND_FROM`.
 - `CONTACT_INBOX` — where contact-form messages go. Defaults to `anonymiketech@gmail.com`.
 - `SYNTH_SITE_URL` — the absolute origin used in email links, `https://synth.anonymiketech.space`. Use the site domain here, never the `mail.` sending subdomain; Vercel's production URL is used when this is unset.
 - `EMAIL_UNSUBSCRIBE_SECRET` — optional; unsubscribe tokens default to `ADMIN_PASSWORD`.
@@ -194,6 +194,8 @@ SYNTH can email people who ask for it. Email is optional: without `RESEND_API_KE
 **Outage and resolution mail.** The public status route already reads retained routing outcomes, so it also checks for a change in the overall observed state (operational, degraded, outage) and emails status subscribers on transitions, including the "resolved" message back to operational. A ten-minute cooldown stops flapping from sending a burst, and the first observation after a deploy only records a baseline. Because detection rides on the status API, it runs while the status page or its API is being used; `GET /api/cron/status` (authorized with `CRON_SECRET`) runs the same check on demand if you want a scheduled trigger.
 
 **Sending from Learning Studio.** `/learning-studio` → Subscribers & email shows the list and counts, sends any published Dev update to its subscribers, and sends a custom subject and message to everyone. Each send is capped at 300 recipients per run and stops cleanly on a provider error.
+
+**Send test email.** The same section has a Send test email control: type an address and it mails four fixed samples — status notice, Dev update, announcement and contact copy — to that address only, never to subscribers. The samples use the real templates and senders, so the Dev update arrives from `RESEND_UPDATE_FROM` (the Mike sender) and the other three from `RESEND_FROM` (SYNTH). A sample carries an unsubscribe link only when the address is already a subscriber, so a fresh inbox shows the design without a dead link.
 
 **Automatic Dev update mail.** `GET /api/cron/updates` (Bearer `CRON_SECRET`, listed in `vercel.json` as a daily 09:00 UTC cron) mails the newest entry in `app/dev-updates/data.js` to subscribers of Dev updates, once, and records it under the `updatesSent` key. The first run treats the existing archive as already sent, so switching the schedule on never mails old updates; a send that fails is not recorded and is retried the next day. Publishing an update is therefore the whole workflow — no manual send is needed, though the Learning Studio button stays available for a resend.
 
