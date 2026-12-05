@@ -181,7 +181,7 @@ export default function StatusDashboard() {
                 <div><h4>90-day observed history</h4><p>Daily request outcomes from retained records</p></div>
                 <span>{service.history?.reduce((sum, day) => sum + day.requests, 0) || 0} records shown</span>
               </div>
-              <div className="status-history-viewport" aria-label={`${service.label} 90-day observed history; scroll horizontally on small screens`}>
+              <div className="status-history-viewport" aria-label={`${service.label} 90-day observed history, one bar per day`}>
                 <div className="status-history-bars" role="list" aria-label={`${service.label} daily request outcomes for the past 90 days`}>
                   {(service.history || []).map((bar) => (
                     <span

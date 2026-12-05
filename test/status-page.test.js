@@ -49,6 +49,8 @@ test('bars expose per-day details to assistive technology and explain unknown da
   assert.match(client, /Observed routed outcomes/);
   assert.match(client, /not separately monitored here/);
   assert.match(styles, /prefers-reduced-motion:reduce\)\{\.status-page/);
-  assert.match(styles, /\.status-history-viewport\{[^}]*overflow-x:auto/);
+  assert.match(styles, /\.status-history-bars\{[^}]*grid-auto-columns:minmax\(0,1fr\)/, 'bars share the card width instead of forcing a sideways scroll');
+  assert.doesNotMatch(styles, /\.status-history-viewport\{[^}]*overflow-x/, 'the history strip must not scroll horizontally');
+  assert.doesNotMatch(styles, /min-width:740px/);
   assert.match(styles, /@media\(max-width:480px\)\{\.status-shell/);
 });
