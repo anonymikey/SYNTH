@@ -173,3 +173,27 @@ SYNTH ASSISTANT and SYNTHCODE can use tools while they answer, and you see each 
 - Pasted links and `web#read` pass the address to Jina or Tavily to fetch it. Search queries go to Tavily. Weather places go to Open-Meteo. Do not paste confidential links.
 - Open-Meteo is free for non-commercial use; check its terms before running SYNTH commercially.
 - Design credit: the tool ids (`provider#endpoint`) and the idea of described, health-tracked tools come from Monid's open connector standard (github.com/monid-ai/monid, MIT). Monid's own engine and catalog are not used: they need Deno and a vendor account per connector, billed through Monid, which conflicts with a free-only setup.
+
+## Status alerts, Dev update emails and contact form
+
+SYNTH can email people who ask for it. Email is optional: without `RESEND_API_KEY` the pages still work, subscriptions are still stored, and nothing is sent.
+
+**Configure it.** Add these under Environment Variables (see `.env.example`):
+
+- `RESEND_API_KEY` — from resend.com/api-keys.
+- `RESEND_FROM` — a sender on the domain verified in Resend. SYNTH sends from `mail.synth.anonymiketech.space`, so the default is `SYNTH <hello@mail.synth.anonymiketech.space>`.
+- `CONTACT_INBOX` — where contact-form messages go. Defaults to `anonymiketech@gmail.com`.
+- `SYNTH_SITE_URL` — the absolute origin used in email links, `https://synth.anonymiketech.space`. Use the site domain here, never the `mail.` sending subdomain; Vercel's production URL is used when this is unset.
+- `EMAIL_UNSUBSCRIBE_SECRET` — optional; unsubscribe tokens default to `ADMIN_PASSWORD`.
+
+**Delivery timing.** `/api/status` answers the visitor first and queues the transition check with Next's `after()`, so a page refresh or a status poll never waits on Resend. `GET /api/cron/status` (Bearer `CRON_SECRET`) runs the same check synchronously for scheduled use.
+
+**What people can subscribe to.** The `/status` page offers outage and resolution alerts; `/dev-updates` offers every Dev update. Both forms let the visitor pick one or both topics, and every subscriber gets their own unsubscribe link. Subscribers live in the same Upstash Redis as the rest of SYNTH.
+
+**Outage and resolution mail.** The public status route already reads retained routing outcomes, so it also checks for a change in the overall observed state (operational, degraded, outage) and emails status subscribers on transitions, including the "resolved" message back to operational. A ten-minute cooldown stops flapping from sending a burst, and the first observation after a deploy only records a baseline. Because detection rides on the status API, it runs while the status page or its API is being used; `GET /api/cron/status` (authorized with `CRON_SECRET`) runs the same check on demand if you want a scheduled trigger.
+
+**Sending from Learning Studio.** `/learning-studio` → Subscribers & email shows the list and counts, sends any published Dev update to its subscribers, and sends a custom subject and message to everyone. Each send is capped at 300 recipients per run and stops cleanly on a provider error.
+
+**Contact form.** `/contact` posts to `/api/contact`, which validates and rate-limits the message and delivers it to `CONTACT_INBOX` with the sender's address as the reply-to. Contact messages are not stored by SYNTH.
+
+Email is a user-to-service channel only. There is no user authentication yet, so subscriber records are not linked to workspace accounts.

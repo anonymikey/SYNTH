@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { updates, formatDate } from './data';
 import CapabilityBanner from '../../components/CapabilityBanner';
+import SubscribeForm from '../../components/SubscribeForm';
 import { GitHubUpdateVideoPlayer, GitHubUpdateReadMore } from '../../components/GitHubUpdateVideo';
 
 // Server component, so it can export metadata. Do not add "use client" to this file.
@@ -17,6 +18,7 @@ export default function DevUpdatesPage() {
                 <h1>What we are building</h1>
                 <p className="du-lead">Features, fixes and the thinking behind them, newest first.</p>
             </section>
+            <div className="du-subscribe"><SubscribeForm variant="updates" /></div>
             <div className="du-feature-banner"><CapabilityBanner variant="updates" /></div>
             <section className="du-grid" aria-label="Updates">
                 {updates.map((u) => (

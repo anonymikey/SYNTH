@@ -15,6 +15,7 @@ const STUDIO_SECTIONS = [
   ['training', 'Training progress', 'Evidence coverage and engine contribution'],
   ['providers', 'Provider health', 'Live status and recent provider outcomes'],
   ['sounds', 'Workspace sounds', 'Default completion tones'],
+  ['mail', 'Subscribers & email', 'Send announcements and manage email subscribers'],
   ['review', 'Learning review', 'Focus areas and lesson approvals'],
   ['tools', 'Agent tools', 'Availability, limits and recent calls'],
   ['routing', 'Routing diagnostics', 'Real request outcomes and fallbacks'],
@@ -88,6 +89,117 @@ function TrainingProgress({ d, busy, onRun, message }) {
         </table></div>
         )}
       </details>
+    </section>
+  );
+}
+
+function MailSection({ active }) {
+  const [data, setData] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState('');
+  const [draft, setDraft] = useState({ subject: '', message: '' });
+  const [slug, setSlug] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const response = await fetch('/api/admin/email', { cache: 'no-store' });
+      if (response.status === 401) { setError('Sign in again to manage email.'); return; }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Subscribers are unavailable.');
+      setData(result);
+      setSlug((current) => current || result.updates?.[0]?.slug || '');
+      setError('');
+    } catch (failure) {
+      setError(safeFrontendText(failure.message || failure));
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => { if (active && !loaded) load(); }, [active, loaded, load]);
+
+  const describe = (result) => `Sent to ${result.sent} subscriber${result.sent === 1 ? '' : 's'}${result.failed ? `; ${result.failed} failed` : ''}.${result.total === 0 ? ' Nobody has subscribed yet.' : ''}`;
+
+  async function sendUpdate() {
+    if (!slug || busy) return;
+    setBusy('update'); setStatus('');
+    try {
+      const response = await post('/api/admin/email', { action: 'send-update', slug });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.error) throw new Error(result.error || 'The update could not be sent.');
+      setStatus(describe(result));
+    } catch (failure) {
+      setStatus(`Send failed: ${safeFrontendText(failure.message || failure)}`);
+    } finally { setBusy(''); load(); }
+  }
+
+  async function sendAnnouncement(event) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy('send'); setStatus('');
+    try {
+      const response = await post('/api/admin/email', { action: 'send', ...draft });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.error) throw new Error(result.error || 'The message could not be sent.');
+      setStatus(describe(result));
+      setDraft({ subject: '', message: '' });
+    } catch (failure) {
+      setStatus(`Send failed: ${safeFrontendText(failure.message || failure)}`);
+    } finally { setBusy(''); load(); }
+  }
+
+  if (!loaded && active) return <section><p className="empty">Loading subscribers…</p></section>;
+  if (error) return <section><p className="err">{error}</p></section>;
+  if (!data) return <section><p className="empty">Open this section to load email subscribers.</p></section>;
+
+  return (
+    <section className="admin-mail">
+      <h2>Subscribers &amp; email</h2>
+      <p className="muted">Outage notices and Dev update emails go to people who subscribed on the <a href="/status" target="_blank" rel="noreferrer">status</a> and <a href="/dev-updates" target="_blank" rel="noreferrer">Dev updates</a> pages. Contact form messages go to {data.inbox}.</p>
+      {!data.configured && <p className="err">Email is not configured. Add <code>RESEND_API_KEY</code> and <code>RESEND_FROM</code> (a verified Resend domain) to send mail.</p>}
+      <div className="stats">
+        <div><b>{data.counts.total}</b>subscribers</div>
+        <div><b>{data.counts.status}</b>status alert subscribers</div>
+        <div><b>{data.counts.updates}</b>Dev update subscribers</div>
+      </div>
+      {data.from && <p className="muted">Sending as {safeFrontendText(data.from)}.</p>}
+
+      <h3>Send a Dev update</h3>
+      <div className="row admin-mail-send">
+        <select value={slug} onChange={(event) => setSlug(event.target.value)} disabled={!data.updates.length || busy === 'update'}>
+          {data.updates.length === 0 && <option value="">No updates yet</option>}
+          {data.updates.map((update) => <option key={update.slug} value={update.slug}>{update.date} · {update.title}</option>)}
+        </select>
+        <button className="primary" type="button" onClick={sendUpdate} disabled={!slug || !!busy || !data.counts.updates}>{busy === 'update' ? 'Sending…' : 'Send to Dev update subscribers'}</button>
+      </div>
+
+      <h3>Write to every subscriber</h3>
+      <form className="admin-mail-compose" onSubmit={sendAnnouncement}>
+        <input placeholder="Subject" value={draft.subject} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} maxLength={160} disabled={busy === 'send'} />
+        <textarea rows={5} placeholder="Your message. Blank lines become paragraphs." value={draft.message} onChange={(event) => setDraft({ ...draft, message: event.target.value })} maxLength={8000} disabled={busy === 'send'} />
+        <div className="row">
+          <button className="primary" disabled={!!busy || !data.counts.total || draft.subject.trim().length < 3 || draft.message.trim().length < 10}>{busy === 'send' ? 'Sending…' : 'Send to all subscribers'}</button>
+          <span className="muted">Each subscriber gets their own email with an unsubscribe link. Up to 300 per send.</span>
+        </div>
+      </form>
+      <p className={/failed|not configured/i.test(status) ? 'err' : 'note'} role="status" aria-live="polite">{status}</p>
+
+      <h3>Subscribers</h3>
+      {data.subscribers.length === 0 ? <p className="empty">No subscribers yet.</p> : (
+        <div className="scroll"><table>
+          <thead><tr><th>Email</th><th>Topics</th><th>Source</th><th>Joined</th></tr></thead>
+          <tbody>{data.subscribers.map((person) => (
+            <tr key={person.email}>
+              <td>{person.email}</td>
+              <td>{(person.topics || []).join(', ') || '—'}</td>
+              <td className="muted">{person.source || 'site'}</td>
+              <td>{person.createdAt ? new Date(person.createdAt).toLocaleDateString() : '—'}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
     </section>
   );
 }
@@ -330,6 +442,10 @@ export default function Admin() {
         </div>
         <p className="admin-sound-status" role="status" aria-live="polite">{soundStatus}</p>
       </section>
+      </StudioSection>
+
+      <StudioSection id="mail" title="Subscribers & email" description="Send announcements, Dev updates and review subscribers" active={activeSection === 'mail'} onSelect={() => selectSection('mail')}>
+        <MailSection active={activeSection === 'mail'} />
       </StudioSection>
 
       <StudioSection id="review" title="Learning review" description={`${plural(d.focus?.areas?.length || 0, 'focus area')} · ${plural(counts('pending'), 'lesson')} awaiting review`} active={activeSection === 'review'} onSelect={() => selectSection('review')}>

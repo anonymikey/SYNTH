@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import SubscribeForm from './SubscribeForm';
 
 const REFRESH_MS = 15_000;
 const STATE_COPY = {
@@ -132,6 +133,8 @@ export default function StatusDashboard() {
 
         {error && <p className="status-error" role="status">{error}</p>}
 
+        <SubscribeForm variant="status" />
+
         {snapshot && (
           <section className="status-metrics" aria-label="Recent routed request metrics">
             <article><span>Observed routes</span><b>{snapshot.overall.requests}</b><small>in the last 15 minutes</small></article>
@@ -204,7 +207,7 @@ export default function StatusDashboard() {
         </aside>
 
         <footer className="status-footer">
-          <Link href="/">SYNTH home</Link><span>·</span><Link href="/dev-updates">Dev updates</Link><span>·</span><span>Observed signals, not an SLA</span>
+          <Link href="/">SYNTH home</Link><span>·</span><Link href="/dev-updates">Dev updates</Link><span>·</span><Link href="/contact">Contact</Link><span>·</span><span>Observed signals, not an SLA</span>
         </footer>
       </div>
     </main>

@@ -2136,3 +2136,56 @@ html[data-theme="light"]{
   .studio-section-content .admin-provider-card{padding:10px}
 }
 @media(prefers-reduced-motion:reduce){.studio-nav{scroll-behavior:auto}}
+
+/* Email subscribe card (status page + dev updates) */
+.sub-card{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(16px,3vw,32px);align-items:center;padding:clamp(16px,2.6vw,24px);border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,rgba(21,30,60,.72),rgba(9,14,30,.72));backdrop-filter:blur(14px);box-shadow:0 14px 40px rgba(0,0,0,.18)}
+.sub-card-updates{border-color:rgba(130,170,255,.26)}
+.sub-eyebrow{margin:0 0 7px;color:var(--cyan);font-size:9.5px;font-weight:750;letter-spacing:.19em;text-transform:uppercase}
+.sub-copy h2{margin:0 0 8px;font:650 clamp(17px,2.3vw,21px)/1.28 var(--head);letter-spacing:-.01em}
+.sub-copy p{margin:0;max-width:46ch;color:var(--muted);font-size:12.5px;line-height:1.6}
+.sub-form{display:grid;gap:9px;min-width:0}
+.sub-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.sub-field{display:grid;gap:5px;flex:1 1 190px;min-width:0}
+.sub-field>span{color:#8e9bb9;font-size:9.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.sub-field input,.sub-field textarea{width:100%;padding:10px 12px;border:1px solid var(--line2);border-radius:11px;background:rgba(5,9,22,.66);color:var(--ink);font:inherit;font-size:14px;transition:border-color .2s,box-shadow .2s}
+.sub-field input::placeholder,.sub-field textarea::placeholder{color:#69779a}
+.sub-field input:focus,.sub-field textarea:focus{outline:none;border-color:rgba(34,211,238,.62);box-shadow:0 0 0 3px rgba(34,211,238,.14)}
+.sub-field textarea{resize:vertical;min-height:120px;line-height:1.6}
+.sub-submit{flex:none;min-height:42px;padding:9px 20px;border:0;border-radius:11px;background:var(--grad);color:#fff;font-size:13.5px;font-weight:650;box-shadow:0 8px 24px rgba(79,110,255,.28);cursor:pointer;transition:filter .2s,transform .1s}
+.sub-submit:hover:not(:disabled){filter:brightness(1.09)}
+.sub-submit:disabled{opacity:.55;cursor:default}
+.sub-topics{display:flex;flex-wrap:wrap;gap:6px 16px;margin:2px 0 0;padding:0;border:0}
+.sub-topics legend{padding:0;margin-bottom:4px;color:#8e9bb9;font-size:9.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.sub-topics label{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#c3cde6;cursor:pointer}
+.sub-topics input{width:15px;height:15px;accent-color:#3b6fe0;cursor:pointer}
+.sub-note{margin:0;color:#7f8baa;font-size:11px;line-height:1.5}
+.sub-status{margin:0;padding:9px 11px;border:1px solid rgba(52,211,153,.34);border-radius:10px;background:rgba(16,185,129,.1);color:#8ef0c6;font-size:11.5px;line-height:1.5}
+.sub-status.is-error{border-color:rgba(255,100,125,.4);background:rgba(225,29,72,.1);color:#ffa7b5}
+.sub-foot{margin:0;color:#7f8baa;font-size:11px}
+.sub-foot a{color:#9dc0ff;text-decoration:underline;text-underline-offset:2px}
+.sub-foot a:hover{color:#fff}
+.du-subscribe{max-width:1160px;margin:0 auto;padding:0 clamp(16px,5vw,48px) 34px}
+.du-subscribe .sub-card{background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.025));border-color:rgba(255,255,255,.12)}
+
+/* Contact and unsubscribe pages */
+.contact-article{max-width:760px}
+.contact-panel{margin-top:28px;padding:clamp(18px,3vw,28px);border:1px solid var(--du-line);border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));backdrop-filter:blur(12px)}
+.contact-form{display:grid;gap:14px}
+.contact-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.contact-honeypot{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.contact-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.contact-note{color:#8b97b6;font-size:12px;line-height:1.5;max-width:42ch}
+.contact-alt{margin:20px 0 0;padding-top:16px;border-top:1px solid var(--du-line);color:#a3abc4;font-size:13px;line-height:1.6}
+.contact-alt a{color:#9db8ff;text-decoration:underline;text-underline-offset:2px}
+.unsub-actions{display:grid;gap:12px;justify-items:start}
+.unsub-actions .sub-note{max-width:46ch;font-size:12.5px}
+
+/* Admin: subscribers and email */
+.admin-mail-compose{display:grid;gap:10px;max-width:620px}
+.admin-mail-compose input,.admin-mail-compose textarea{width:100%;padding:9px 11px;border:1px solid var(--line2);border-radius:10px;background:rgba(5,9,22,.6);color:var(--ink);font:inherit;font-size:13px}
+.admin-mail-compose textarea{resize:vertical;line-height:1.55}
+.admin-mail-send{flex-wrap:wrap;align-items:center;gap:10px}
+.admin-mail-send select{padding:9px 11px;border:1px solid var(--line2);border-radius:10px;background:rgba(5,9,22,.6);color:var(--ink);font:inherit;font-size:13px;max-width:100%}
+
+@media(max-width:860px){.sub-card{grid-template-columns:1fr;align-items:start}}
+@media(max-width:560px){.contact-grid{grid-template-columns:1fr}.sub-submit{width:100%}.sub-field{flex:1 1 100%}}

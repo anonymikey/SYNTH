@@ -19,6 +19,8 @@ export default function DevUpdatesLayout({ children }) {
                 <nav aria-label="Footer">
                     <Link href="/">Home</Link>
                     <Link href="/dev-updates">Dev updates</Link>
+                    <Link href="/status">Status</Link>
+                    <Link href="/contact">Contact</Link>
                     <Link href="/app">Open workspace</Link>
                 </nav>
             </footer>
