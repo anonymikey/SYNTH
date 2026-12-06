@@ -32,9 +32,9 @@ test('Assistant and SYNTHCODE cover their composer modes with context-specific t
   const builder = read('../components/Builder.js');
 
   assert.match(chat, /ASSISTANT_TEXT_PROMPTS/);
-  assert.match(chat, /ASSISTANT_IMAGE_PROMPTS/);
-  assert.match(chat, /typingTexts=\{imageMode \? ASSISTANT_IMAGE_PROMPTS : ASSISTANT_TEXT_PROMPTS\}/);
-  assert.match(chat, /onPaste=\{!imageMode \? a\.onPaste : undefined\}/);
+  assert.match(chat, /Create a neon fox logo…/);
+  assert.match(chat, /typingTexts=\{ASSISTANT_TEXT_PROMPTS\}/);
+  assert.match(chat, /onPaste=\{a\.onPaste\}/);
 
   assert.equal((builder.match(/<AnimatedTextarea/g) || []).length, 2);
   for (const promptSet of ['BUILDER_WELCOME_PROMPTS', 'BUILDER_EDIT_PROMPTS', 'BUILDER_QUEUE_PROMPTS', 'BUILDER_CLARIFICATION_PROMPTS']) {

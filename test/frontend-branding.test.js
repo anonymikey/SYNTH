@@ -48,6 +48,8 @@ test('public pages use SYNTH branding instead of exposing service names', () => 
     '../components/Builder.js',
     '../components/CapabilityBanner.js',
     '../components/ResponseToolbar.js',
+    '../components/ImageProgress.js',
+    '../components/GeneratedImage.js',
     '../components/landing/Landing.js',
     '../app/page.js',
     '../app/dev-updates/data.js',

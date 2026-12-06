@@ -40,7 +40,7 @@ function spokenText(text) {
 
 export default function ResponseToolbar({
   id, response = '', messageKey, imageResponse = false, initialRating = 0, initialFeedback = null,
-  onRegenerate, regenerateDescription = '', showRegenerate = true, disabled = false, regenerating = false, regeneratedFrom = '', onFeedbackSaved,
+  onRegenerate, regenerateDescription = '', showRegenerate = true, showCopy = true, showShare = true, disabled = false, regenerating = false, regeneratedFrom = '', onFeedbackSaved,
 }) {
   const [rating, setRating] = useState(initialRating || 0);
   const [category, setCategory] = useState(initialFeedback?.category || '');
@@ -186,7 +186,7 @@ export default function ResponseToolbar({
   return (
     <div className="response-tools" ref={root}>
       <div className="response-actions" role="toolbar" aria-label="Response actions">
-        <button type="button" className="response-action" onClick={copyResponse} title="Copy the complete response" aria-label="Copy response"><Copy /><span>Copy</span></button>
+        {showCopy && <button type="button" className="response-action" onClick={copyResponse} title="Copy the complete response" aria-label="Copy response"><Copy /><span>Copy</span></button>}
         <button type="button" className={'response-action' + (rating === 1 ? ' selected positive' : '')} onClick={() => saveRating(rating === 1 ? 0 : 1)} disabled={saving || !id} aria-pressed={rating === 1} title={!id ? 'Feedback unavailable for this response' : 'Rate this response helpful'} aria-label="Like response"><ThumbsUp /><span>Like</span></button>
         <button type="button" className={'response-action' + (rating === -1 ? ' selected negative' : '')} onClick={openNegativeFeedback} disabled={saving || !id} aria-pressed={rating === -1} title={!id ? 'Feedback unavailable for this response' : 'Tell SYNTH what could be improved'} aria-label="Dislike response"><ThumbsDown /><span>Dislike</span></button>
         <span className="response-action-voice">
@@ -195,7 +195,7 @@ export default function ResponseToolbar({
           </button>
           {(speech === 'speaking' || speech === 'paused') && <button type="button" className="response-stop" onClick={stopSpeech} aria-label="Stop read aloud" title="Stop reading">■</button>}
         </span>
-        <button type="button" className="response-action" onClick={shareResponse} title="Share this response only" aria-label="Share response"><Share /><span>Share</span></button>
+        {showShare && <button type="button" className="response-action" onClick={shareResponse} title="Share this response only" aria-label="Share response"><Share /><span>Share</span></button>}
         {showRegenerate && <button type="button" className="response-action" onClick={onRegenerate} disabled={!onRegenerate || disabled || regenerating} title={regenerateDescription || (imageResponse ? 'Regenerate this image from its original prompt' : 'Regenerate this response using prior conversation context')} aria-label="Regenerate response">{regenerating ? <span className="response-spinner" /> : <Refresh />}<span>{regenerating ? 'Regenerating' : 'Regenerate'}</span></button>}
         <span className="response-menu-wrap">
           <button type="button" className="response-action response-more" onClick={() => { setMenu((value) => !value); setPanel(''); }} aria-expanded={menu} aria-haspopup="menu" aria-label="More response actions" title="More response actions"><More /></button>
@@ -203,7 +203,7 @@ export default function ResponseToolbar({
             <button type="button" role="menuitem" onClick={() => { setPanel('details'); setMenu(false); }}>Response details</button>
             {id && <button type="button" role="menuitem" onClick={() => { setMenu(false); copyText(id).then(() => announce('Response ID copied.')).catch(() => announce('Could not copy the response ID.', 'error')); }}>Copy response ID</button>}
             {id && <button type="button" role="menuitem" onClick={openNegativeFeedback}>Report a problem</button>}
-            <button type="button" role="menuitem" onClick={() => { setMenu(false); setShareError(''); setShareUrl(''); setLinkCopied(false); setPanel('share'); }}>Create an unlisted share link</button>
+            {showShare && <button type="button" role="menuitem" onClick={() => { setMenu(false); setShareError(''); setShareUrl(''); setLinkCopied(false); setPanel('share'); }}>Create an unlisted share link</button>}
           </div>}
         </span>
       </div>

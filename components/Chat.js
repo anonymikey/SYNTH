@@ -12,15 +12,17 @@ import ToolRuns from './ToolRuns';
 import SourcesDisclosure from './SourcePreview';
 import NotificationSetupBanner from './NotificationSetupBanner';
 import { useFollow } from '../lib/follow';
-import { Up, Stop, ArrowDown, Img } from '../lib/icons';
+import { Up, Stop, ArrowDown } from '../lib/icons';
 import { safeFrontendText } from '../lib/brand-view.js';
 import { reportTaskNotification } from '../lib/notifications';
+import ImageProgress from './ImageProgress';
+import GeneratedImage from './GeneratedImage';
+import { detectImageRequest, detectImageEdit, editPrompt, imageCaption } from '../lib/image-intent';
 
 const SYSTEM = `You are SYNTH ASSISTANT: clear, concise and honest. Use Markdown (short paragraphs, lists, fenced code blocks with a language) when it helps.
 When the user shares images: look closely, describe what is actually visible, transcribe any text exactly, read charts and tables carefully, and say so when something is unclear or cut off instead of guessing.`;
-const IDEAS = ['Explain neural networks simply', 'Help me debug code', 'Draft a follow-up email', 'Describe an image I share'];
-const ASSISTANT_TEXT_PROMPTS = ['Ask SYNTH anything…', 'Help me debug a code issue…', 'Draft a follow-up email…', 'Explain a tricky concept…'];
-const ASSISTANT_IMAGE_PROMPTS = ['Describe an image to create…', 'Create a calm landscape…', 'Design a product concept…'];
+const IDEAS = ['Explain neural networks simply', 'Help me debug code', 'Create a neon fox logo', 'Describe an image I share'];
+const ASSISTANT_TEXT_PROMPTS = ['Ask SYNTH anything…', 'Help me debug a code issue…', 'Create a neon fox logo…', 'Describe an image to create…'];
 const newId = () => globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
 
 // Only the most recent image message (within the last 6 turns) keeps its pixels, to stay under request limits.
@@ -34,7 +36,6 @@ export default function Chat({ seed }) {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [mediaBusy, setMediaBusy] = useState(false);
-  const [imageMode, setImageMode] = useState(false);
   const [err, setErr] = useState('');
   const a = useAttach();
   const ctl = useRef(null);
@@ -126,10 +127,17 @@ export default function Chat({ seed }) {
     if ((!text && !a.images.length) || busyRef.current || mediaBusyRef.current) return;
     const images = [...a.images];
     const next = [...msgs, { role: 'user', content: text, images }];
+    // SYNTH works out the intent itself: a described image is generated, a short follow-up edits the
+    // previous image, and everything else stays a normal conversation.
+    const request = text && !images.length ? detectImageRequest(text) : null;
+    const lastImage = request ? null : [...msgs].reverse().find((message) => message.generatedImage && message.imagePrompt);
+    const edit = text && !images.length && lastImage ? detectImageEdit(text) : null;
+    setInput(''); a.clear();
+    if (request) { runImage(request.prompt, { next, action: 'create' }); return; }
+    if (edit) { runImage(editPrompt(lastImage.imagePrompt, edit.change), { next, action: 'edit', change: edit.change }); return; }
     const api = toApi(next);
     const hasImg = api.some((message) => Array.isArray(message.content));
     const logged = (text || 'image') + (hasImg ? ` [${images.length || 'earlier'} image]` : '');
-    setInput(''); a.clear();
     runText(next, logged);
   }
 
@@ -143,9 +151,9 @@ export default function Chat({ seed }) {
     await runText(prefix, userTurn.content || '[image prompt]', { replaceIndex: index, original });
   }
 
-  async function runImage(prompt, { next = null, replaceIndex = null, original = null } = {}) {
+  async function runImage(prompt, { next = null, replaceIndex = null, original = null, action = 'create', change = '' } = {}) {
     if (busyRef.current || mediaBusyRef.current || !prompt.trim()) return;
-    mediaBusyRef.current = true; setMediaBusy(true); setErr(''); setImageMode(false); follow.down(false);
+    mediaBusyRef.current = true; setMediaBusy(true); setErr(''); follow.down(false);
     const runId = ++sequence.current;
     const clientId = newId();
     let taskState = 'failed';
@@ -154,11 +162,11 @@ export default function Chat({ seed }) {
     const transcript = next || msgs;
     const ctlr = new AbortController();
     mediaCtl.current = ctlr;
-    if (replaceIndex == null) setMsgs([...transcript, { role: 'assistant', content: '', generatingImage: true, clientId, complete: false }]);
+    if (replaceIndex == null) setMsgs([...transcript, { role: 'assistant', content: '', generatingImage: true, imageAction: action, imagePrompt: prompt, clientId, complete: false }]);
     else setMsgs((current) => {
       if (current[replaceIndex]?.clientId !== expectedClientId) return current;
       const updated = current.slice();
-      updated[replaceIndex] = { ...current[replaceIndex], content: '', generatedImage: null, generatingImage: true, regenerating: true, clientId, complete: false };
+      updated[replaceIndex] = { ...current[replaceIndex], content: '', generatedImage: null, generatingImage: true, imageAction: action, imagePrompt: prompt, regenerating: true, clientId, complete: false };
       return updated;
     });
     try {
@@ -166,7 +174,7 @@ export default function Chat({ seed }) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(safeFrontendText(data.error || 'Image generation failed.'));
       const eventId = await track({ mode: 'chat', prompt: '[image generation request]', reply: '[generated image]', model: data.model || 'image-generation', tid: data.tid, conversationId: getConversationId(), ...(original?.id ? { regeneratedFrom: original.id } : {}) });
-      const done = { role: 'assistant', content: 'Image generation complete. Use the download control above to save the generated image.', generatedImage: data.image, id: eventId, clientId, complete: true, fb: 0, feedback: null, ...(original?.id ? { regeneratedFrom: original.id } : {}) };
+      const done = { role: 'assistant', content: imageCaption(prompt, { action, change }), generatedImage: data.image, imagePrompt: prompt, imageAction: action, id: eventId, clientId, complete: true, fb: 0, feedback: null, ...(original?.id ? { regeneratedFrom: original.id } : {}) };
       if (runId === sequence.current) setMsgs((current) => {
         if (replaceIndex == null) return [...transcript, done];
         if (current[replaceIndex]?.clientId !== clientId) return current;
@@ -186,12 +194,12 @@ export default function Chat({ seed }) {
     }
   }
 
-  function generateImage() {
-    const prompt = input.trim();
-    if (!prompt || busyRef.current || mediaBusyRef.current) return;
-    const next = [...msgs, { role: 'user', content: `Create an image: ${prompt}` }];
-    setInput(''); a.clear();
-    runImage(prompt, { next });
+  function editImage(index, change) {
+    if (busyRef.current || mediaBusyRef.current) return;
+    const target = msgs[index];
+    if (!target?.generatedImage || !target.imagePrompt) { setErr('That image can no longer be edited from this chat.'); return; }
+    const next = [...msgs, { role: 'user', content: change }];
+    runImage(editPrompt(target.imagePrompt, change), { next, action: 'edit', change });
   }
 
   async function regenerateImage(index) {
@@ -200,9 +208,9 @@ export default function Chat({ seed }) {
     if (!original || original.role !== 'assistant' || !original.complete || !original.generatedImage) return;
     const prefix = msgs.slice(0, index);
     const userTurn = [...prefix].reverse().find((message) => message.role === 'user');
-    const prompt = String(userTurn?.content || '').replace(/^Create an image:\s*/i, '').trim();
+    const prompt = String(original.imagePrompt || userTurn?.content || '').replace(/^Create an image:\s*/i, '').trim();
     if (!prompt) { setErr('The original image prompt could not be recovered from this chat.'); return; }
-    await runImage(prompt, { replaceIndex: index, original });
+    await runImage(prompt, { replaceIndex: index, original, action: 'regenerate' });
   }
 
   function clearChat() {
@@ -222,41 +230,39 @@ export default function Chat({ seed }) {
     return (
       <>
         {err && <p className="err" role="alert">{err}</p>}
-        {!imageMode && <Thumbs a={a} />}
+        <Thumbs a={a} />
         <NotificationSetupBanner category="assistant" />
         <div className="compose compose-stack">
-          <AnimatedTextarea ref={box} value={input} placeholder={imageMode ? 'Describe the image to create' : 'Message SYNTH'} typingTexts={imageMode ? ASSISTANT_IMAGE_PROMPTS : ASSISTANT_TEXT_PROMPTS} rows={1} aria-label={imageMode ? 'Describe an image to generate' : 'Message'}
-            onChange={(event) => setInput(event.target.value)} onPaste={!imageMode ? a.onPaste : undefined}
-            onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); imageMode ? generateImage() : send(); } }} />
+          <AnimatedTextarea ref={box} value={input} placeholder="Message SYNTH or describe an image" typingTexts={ASSISTANT_TEXT_PROMPTS} rows={1} aria-label="Message SYNTH"
+            onChange={(event) => setInput(event.target.value)} onPaste={a.onPaste}
+            onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); } }} />
           <div className="compose-toolbar">
             <div className="toolbar-cluster" role="group" aria-label="Message tools">
-              {!imageMode && <AttachButton a={a} />}
-              <button type="button" className={'toolbar-chip modebtn' + (imageMode ? ' on' : '')} onClick={() => { setImageMode((value) => !value); a.clear(); }} disabled={busy || mediaBusy}
-                aria-label={imageMode ? 'Switch to chat' : 'Create an image'} title={imageMode ? 'Switch back to chat' : 'Generate an image with SYNTH Image Master'}><Img width="16" height="16" /><span className="toolbar-label">{imageMode ? 'Image mode' : 'Create image'}</span></button>
+              <AttachButton a={a} />
             </div>
             <span className="toolbar-spacer" />
-            {!imageMode && <VoiceInput onText={(text) => setInput((value) => value ? `${value} ${text}` : text)} disabled={busy || mediaBusy} />}
+            <VoiceInput onText={(text) => setInput((value) => value ? `${value} ${text}` : text)} disabled={busy || mediaBusy} />
             {mediaBusy
               ? <button type="button" className="iconbtn compose-submit" onClick={() => mediaCtl.current?.abort()} aria-label="Stop image generation"><Stop /></button>
               : busy
                 ? <button type="button" className="iconbtn compose-submit" onClick={() => ctl.current?.abort()} aria-label="Stop response"><Stop /></button>
-                : <button type="button" className="iconbtn primary compose-submit" onClick={() => imageMode ? generateImage() : send()} aria-label={imageMode ? 'Generate image' : 'Send'} disabled={!input.trim() && (imageMode || !a.images.length)}>{imageMode ? <Img /> : <Up />}</button>}
+                : <button type="button" className="iconbtn primary compose-submit" onClick={() => send()} aria-label="Send" disabled={!input.trim() && !a.images.length}><Up /></button>}
           </div>
         </div>
-        <p className="tools"><span>Optional image and voice tools use connected services; account limits and charges may apply. Avoid personal or confidential data.</span>{msgs.length > 0 && <button className="linkbtn" onClick={clearChat}>Clear chat</button>}</p>
+        <p className="tools"><span>Describe an image in plain words, or start with /image, and SYNTH creates it. Optional image and voice tools use connected services; account limits and charges may apply. Avoid personal or confidential data.</span>{msgs.length > 0 && <button className="linkbtn" onClick={clearChat}>Clear chat</button>}</p>
       </>
     );
   }
 
   return (
-    <section className={'chat' + (msgs.length === 0 ? ' chat-empty' : '')} {...(!imageMode ? a.dropProps : {})}>
+    <section className={'chat' + (msgs.length === 0 ? ' chat-empty' : '')} {...a.dropProps}>
       {msgs.length === 0 ? (
         <div className="logwrap">
           <div className="log welcome-log" ref={follow.ref} onScroll={follow.onScroll}>
             <div className="welcome">
               <img className="welcome-logo" src="/logo.png" alt="SYNTH: think, build, evolve" />
               <h2>Ready when you are.</h2>
-              <p className="welcome-copy">Ask a question, share an image, or record a voice note.</p>
+              <p className="welcome-copy">Ask a question, describe an image to create, or record a voice note.</p>
               <div className="welcome-composer">{renderComposer()}</div>
               <section className="welcome-starters" aria-labelledby="welcome-starters-title">
                 <h3 id="welcome-starters-title">Try a starting point</h3>
@@ -274,9 +280,10 @@ export default function Chat({ seed }) {
                   {message.role === 'assistant' && <img className="av" src="/logo-mark.png" alt="" />}
                   <div className="bub" id={message.id ? 'response-' + message.id : undefined}>
                     {message.images?.map((src, imageIndex) => <img key={imageIndex} src={src} className="mimg" alt="Uploaded" />)}
-                    {message.generatedImage && <a className="generated-image" href={message.generatedImage} download="synth-generated-image.png"><img src={message.generatedImage} className="mimg" alt="Generated by SYNTH" /><span>Download image</span></a>}
                     {message.role === 'assistant' && message.tools?.length > 0 && <ToolRuns tools={message.tools} />}
-                    {message.generatingImage ? <p className="media-progress" role="status">Creating your image with SYNTH Image Master…</p> : message.role === 'assistant' ? (message.content ? <Markdown text={message.content} /> : <span className="typing" role="status" aria-label="Thinking"><i /><i /><i /></span>) : message.content}
+                    {message.generatingImage && <ImageProgress prompt={message.imagePrompt || ''} action={message.imageAction || 'create'} />}
+                    {message.generatedImage && <GeneratedImage src={message.generatedImage} prompt={message.imagePrompt || ''} edited={message.imageAction === 'edit'} disabled={busy || mediaBusy} onEdit={(change) => editImage(index, change)} />}
+                    {message.generatingImage ? null : message.role === 'assistant' ? (message.content ? <Markdown text={message.content} /> : <span className="typing" role="status" aria-label="Thinking"><i /><i /><i /></span>) : message.content}
                     {message.role === 'assistant' && <SourcesDisclosure sources={message.tools?.filter((tool) => tool.sources?.length).flatMap((tool) => tool.sources || [])} />}
                     {message.regenerating && <p className="regen-progress" role="status"><span className="response-spinner" />Regenerating this response with the preceding conversation context…</p>}
                     {message.complete && !message.regenerating && <ResponseToolbar
@@ -285,6 +292,8 @@ export default function Chat({ seed }) {
                       response={message.content}
                       messageKey={message.clientId || message.id}
                       imageResponse={!!message.generatedImage}
+                      showCopy={!message.generatedImage}
+                      showShare={!message.generatedImage}
                       initialRating={message.fb}
                       initialFeedback={message.feedback}
                       onRegenerate={() => message.generatedImage ? regenerateImage(index) : regenerateResponse(index)}

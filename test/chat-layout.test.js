@@ -11,7 +11,7 @@ test('empty Assistant presents the SYNTH logo, concise guidance, composer, then 
   const composer = chat.indexOf('className="welcome-composer"');
   const starters = chat.indexOf('className="welcome-starters"');
   assert.ok(logo >= 0 && headline > logo && composer > headline && starters > composer);
-  assert.match(chat, /Ask a question, share an image, or record a voice note/);
+  assert.match(chat, /Ask a question, describe an image to create, or record a voice note/);
   assert.match(chat, /IDEAS\.map\(\(text\) => <button[^>]*onClick=\{\(\) => send\(text\)\}/);
   assert.match(chat, /Explain neural networks simply/);
 });
@@ -20,9 +20,9 @@ test('Assistant reuses one composer implementation and keeps existing attachment
   assert.match(chat, /function renderComposer\(\)/);
   assert.match(chat, /<AttachButton a=\{a\} \/>/);
   assert.match(chat, /<VoiceInput onText=/);
-  assert.match(chat, /onPaste=\{!imageMode \? a\.onPaste : undefined\}/);
-  assert.match(chat, /Generate an image with SYNTH Image Master/);
-  assert.match(chat, /imageMode \? generateImage\(\) : send\(\)/);
+  assert.match(chat, /onPaste=\{a\.onPaste\}/);
+  assert.match(chat, /detectImageRequest\(text\)/);
+  assert.match(chat, /aria-label="Send" disabled=\{!input\.trim\(\) && !a\.images\.length\}/);
   assert.match(chat, /aria-label="Stop response"/);
   assert.match(chat, /<ResponseToolbar/);
   assert.match(chat, /<ToolRuns/);
