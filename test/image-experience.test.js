@@ -53,6 +53,10 @@ test('a finished image carries edit, share, download, full-size and more actions
   assert.match(card, /navigator\.canShare\?\.\(\{ files: \[file\] \}\)/);
   assert.match(card, /ClipboardItem/);
   assert.match(card, /role="dialog" aria-modal="true"/);
+  assert.match(card, /createPortal\(/);
+  assert.match(card, /scrollIntoView\(\{ block: 'nearest' \}\)/);
+  assert.match(chat, /img-bub/);
+  assert.match(css, /\.bub\.img-bub\{width:min\(100%,592px\)\}/);
   assert.match(card, /aria-label="Open the generated image full size"/);
   assert.match(card, /SYNTH re-renders the image with your change added to the original prompt\./);
   assert.match(card, /const CHIPS = \['Warmer light', 'Simpler background', 'More detail', 'Wider composition'\]/);

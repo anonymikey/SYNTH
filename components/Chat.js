@@ -278,7 +278,7 @@ export default function Chat({ seed }) {
               {msgs.map((message, index) => (
                 <div key={message.clientId || index} className={'m ' + message.role}>
                   {message.role === 'assistant' && <img className="av" src="/logo-mark.png" alt="" />}
-                  <div className="bub" id={message.id ? 'response-' + message.id : undefined}>
+                  <div className={'bub' + (message.generatedImage || message.generatingImage ? ' img-bub' : '')} id={message.id ? 'response-' + message.id : undefined}>
                     {message.images?.map((src, imageIndex) => <img key={imageIndex} src={src} className="mimg" alt="Uploaded" />)}
                     {message.role === 'assistant' && message.tools?.length > 0 && <ToolRuns tools={message.tools} />}
                     {message.generatingImage && <ImageProgress prompt={message.imagePrompt || ''} action={message.imageAction || 'create'} />}
