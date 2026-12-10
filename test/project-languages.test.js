@@ -33,7 +33,7 @@ const validProjects = {
 };
 
 test('Auto is the default language preference and all supported project modes remain available', () => {
-  assert.deepEqual(LANGUAGE_OPTIONS.map(({ value }) => value), ['auto', 'web', 'typescript', 'python', 'rust', 'go', 'cpp', 'backend']);
+  assert.deepEqual(LANGUAGE_OPTIONS.map(({ value }) => value), ['auto', 'web', 'typescript', 'python', 'rust', 'go', 'cpp', 'backend', 'next']);
   assert.equal(normalizeLanguagePreference(null), 'auto');
   assert.equal(normalizeLanguagePreference('unknown'), 'auto');
   assert.equal(normalizeLanguagePreference('rust'), 'rust');

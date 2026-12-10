@@ -1432,12 +1432,14 @@ html[data-wallpaper="custom"] body::before{
   --file-pane-bg:#060a18;--file-tree-bg:rgba(9,14,32,.92);--file-editor-ink:#d6e2ff;--file-row-ink:#cfd6ee;--file-selected-ink:#fff;
   --file-row-hover:rgba(255,255,255,.06);--file-selected-gradient:linear-gradient(90deg,rgba(79,140,255,.24),rgba(139,92,246,.1));--file-selected-fill:rgba(79,140,255,.2);
   --file-head-bg:rgba(255,255,255,.02);--file-path-ink:#cfe3ff;--file-live-ink:#bfeaff;--file-icon-ink:#cfe3ff;--file-icon-bg:rgba(255,255,255,.05);
+  --file-conflict-ink:#ffe0bb;--file-conflict-legend:#8d97b3;--file-conflict-bg:rgba(251,146,60,.1);--file-conflict-line:rgba(251,146,60,.34);
   --syntax-comment:#6b7aa8;--syntax-string:#8be9c5;--syntax-type:#7cb6ff;--syntax-keyword:#c4a5ff;--syntax-number:#ffb86b
 }
 html[data-theme="light"]{
   --file-pane-bg:#f5f7fb;--file-tree-bg:rgba(250,252,255,.98);--file-editor-ink:#26364f;--file-row-ink:#3f4f68;--file-selected-ink:#1e2b44;
   --file-row-hover:rgba(35,52,80,.055);--file-selected-gradient:linear-gradient(90deg,rgba(79,140,255,.13),rgba(139,92,246,.08));--file-selected-fill:rgba(79,140,255,.11);
   --file-head-bg:rgba(36,54,83,.035);--file-path-ink:#405675;--file-live-ink:#31536c;--file-icon-ink:#41536f;--file-icon-bg:rgba(36,54,83,.06);
+  --file-conflict-ink:#8a4a08;--file-conflict-legend:#5f6d86;--file-conflict-bg:rgba(214,120,20,.13);--file-conflict-line:rgba(190,100,10,.32);
   --syntax-comment:#68758c;--syntax-string:#16714f;--syntax-type:#356da9;--syntax-keyword:#6845a0;--syntax-number:#9a5314
 }
 @media(prefers-color-scheme:light){
@@ -1445,6 +1447,7 @@ html[data-theme="light"]{
     --file-pane-bg:#f5f7fb;--file-tree-bg:rgba(250,252,255,.98);--file-editor-ink:#26364f;--file-row-ink:#3f4f68;--file-selected-ink:#1e2b44;
     --file-row-hover:rgba(35,52,80,.055);--file-selected-gradient:linear-gradient(90deg,rgba(79,140,255,.13),rgba(139,92,246,.08));--file-selected-fill:rgba(79,140,255,.11);
     --file-head-bg:rgba(36,54,83,.035);--file-path-ink:#405675;--file-live-ink:#31536c;--file-icon-ink:#41536f;--file-icon-bg:rgba(36,54,83,.06);
+    --file-conflict-ink:#8a4a08;--file-conflict-legend:#5f6d86;--file-conflict-bg:rgba(214,120,20,.13);--file-conflict-line:rgba(190,100,10,.32);
     --syntax-comment:#68758c;--syntax-string:#16714f;--syntax-type:#356da9;--syntax-keyword:#6845a0;--syntax-number:#9a5314
   }
 }
@@ -1938,13 +1941,26 @@ html[data-theme="light"]{
 .preview-held>span{flex:1 1 220px;min-width:0;color:#dbe6ff;font:600 12px/1.4 var(--head)}
 .preview-held button{padding:6px 10px;border-radius:9px;font-size:11px}
 @media (max-width:640px){.preview-held{top:8px;left:8px;right:8px}}
+/* A follow-up that would have blanked the preview: the files stay, and the user picks what happens next. */
+.preview-problem{position:absolute;top:12px;left:12px;right:12px;z-index:5;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--file-conflict-line,rgba(251,146,60,.34));border-radius:11px;background:var(--file-conflict-bg,rgba(251,146,60,.12));box-shadow:0 12px 30px rgba(0,0,0,.4);backdrop-filter:blur(6px)}
+.preview-problem>span:first-child{flex:1 1 220px;min-width:0;color:var(--file-conflict-ink,#ffe0bb);font:500 12px/1.45 var(--font-body),system-ui,sans-serif}
+.preview-problem-actions{display:flex;gap:8px;flex-wrap:wrap}
+.preview-problem button{padding:6px 10px;border-radius:9px;font-size:11px}
+@media (max-width:640px){.preview-problem{top:8px;left:8px;right:8px}.preview-problem-actions{flex:1 1 100%}}
+/* The one line that says which stack was chosen and why. */
+.lr-stack{margin:0;color:var(--muted);font:400 10.5px/1.4 var(--font-body),system-ui,sans-serif}
+/* Local run steps for a source-only project. */
+.source-run-guide{display:grid;gap:4px;margin:10px 0 0;padding:9px 11px;border:1px solid rgba(130,160,255,.15);border-radius:10px;background:rgba(255,255,255,.03);text-align:left}
+.source-run-guide>b{color:var(--ink);font:650 10.5px/1.3 var(--head);letter-spacing:.02em}
+.source-run-guide ol{margin:0;padding-left:18px;color:var(--muted);font-size:11px;line-height:1.7}
+.source-run-guide code{font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:10.5px;color:var(--ink)}
 /* A draft whose file changed underneath: pick a version, or look at the two. */
-.fvconflict{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid rgba(251,146,60,.34);background:rgba(251,146,60,.1)}
-.fvconflict>b{flex:1 1 220px;min-width:0;color:#ffe0bb;font:650 12px/1.35 var(--head)}
+.fvconflict{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--file-conflict-line,rgba(251,146,60,.34));background:var(--file-conflict-bg,rgba(251,146,60,.1))}
+.fvconflict>b{flex:1 1 220px;min-width:0;color:var(--file-conflict-ink,#ffe0bb);font:650 12px/1.35 var(--head)}
 .fvconflict-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .fvconflict-actions .sm{padding:5px 10px;border-radius:8px;font-size:11px}
 .fvconflict-diff{flex:none;max-height:32%;overflow:auto;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08);background:var(--file-pane-bg,#060a18);color:var(--file-editor-ink,#cfd9f2);font:11px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.fvconflict-legend{margin:0;padding:0 12px 6px;color:#8d97b3;font:11px/1.4 var(--font-body),system-ui,sans-serif}
+.fvconflict-legend{margin:0;padding:0 12px 6px;color:var(--file-conflict-legend,#8d97b3);font:11px/1.4 var(--font-body),system-ui,sans-serif}
 .fvconflict-legend i{margin-right:2px;font-style:normal}
 .fvconflict-legend i:last-of-type{margin-left:10px}
 .fvconflict-diff .fdiff{display:flex;gap:8px;padding:0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -1961,11 +1977,11 @@ html[data-theme="light"]{
 .github-review-button,.github-open-pr-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 10px;border:1px solid rgba(130,160,255,.16);border-radius:9px;background:rgba(255,255,255,.035);color:#cbd5ee;font-size:10px;white-space:nowrap}
 .github-open-pr-button{border-color:rgba(34,211,238,.24);background:linear-gradient(110deg,rgba(8,145,178,.14),rgba(79,140,255,.16),rgba(139,92,246,.13));color:#e3f5ff}
 .builder-mobile-nav{display:none}
-.explorer{display:flex;flex:1;min-width:0;min-height:0;overflow:hidden;background:var(--file-pane-bg)}
+.explorer{display:flex;flex:1;min-width:0;min-height:0;overflow:hidden;background:var(--file-pane-bg);container-name:explorer;container-type:inline-size}
 .exin{display:grid;flex:1;grid-template-columns:0 minmax(0,1fr);min-width:0;min-height:0;overflow:hidden;container-name:explorer;container-type:inline-size;transition:grid-template-columns .2s cubic-bezier(.2,.7,.25,1)}
-.exin.tree-open{grid-template-columns:minmax(180px,32%) minmax(0,1fr)}
+.exin.tree-open{grid-template-columns:minmax(180px,260px) minmax(0,1fr)}
 .exin.files-only{grid-template-columns:minmax(0,1fr)}
-.ftree{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;border-right:1px solid rgba(130,160,255,.13);background:linear-gradient(180deg,rgba(13,17,30,.98),rgba(10,14,25,.98))}
+.ftree{display:flex;flex-direction:column;width:auto;min-width:0;min-height:0;overflow:hidden;border-right:1px solid rgba(130,160,255,.13);background:linear-gradient(180deg,rgba(13,17,30,.98),rgba(10,14,25,.98))}
 .ftree[hidden]{display:none!important}
 .exin.files-only .ftree{grid-column:1;width:100%;border-right:0}
 .fhead{flex:none;min-height:46px;padding:4px 8px;border-bottom:1px solid rgba(130,160,255,.11);background:rgba(255,255,255,.012)}
@@ -2009,6 +2025,10 @@ html[data-theme="light"]{
 @keyframes synth-status-pulse{50%{opacity:.48;box-shadow:0 0 3px rgba(244,114,182,.42)}}
 @container explorer (max-width:640px){
   .exin.tree-open:not(.files-only){grid-template-columns:minmax(0,1fr)}
+  .fvhead{flex-wrap:wrap;row-gap:4px}
+  .fvlive.fvpaused{flex:1 1 100%}
+  .fvconflict>b{flex:1 1 100%}
+  .fvconflict-actions{flex:1 1 100%}
   .exin.tree-open:not(.files-only) .ftree{grid-column:1;grid-row:1}
   .exin.tree-open:not(.files-only) .fview{grid-column:1;grid-row:1}
   .exin.tree-open:not(.files-only)[data-show="tree"] .fview{display:none!important}

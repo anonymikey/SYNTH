@@ -4,8 +4,10 @@ import { streamChat, applyToolEvent } from '../lib/stream';
 import { track } from '../lib/track';
 import { withImages } from '../lib/images';
 import { useFollow } from '../lib/follow';
-import { parseFiles, mergeFiles, mergeRepairReply, entryOf, bundle, filesForPrompt, makeZip, typescriptFiles, typescriptEntry } from '../lib/files';
-import { SOURCE_ONLY_NOTICE, autoProjectPrompt, autoProjectRetry, inferProjectMode, isSourceOnlyLanguage, languageLabel, languageStatus, normalizeLanguagePreference, resolveProjectMode, sourceProjectEntry, sourceProjectIssue, sourceProjectPrompt, sourceProjectRetry, stripProjectModeMarker, withWebProjectVisualGuidance } from '../lib/project-languages';
+import { parseFiles, mergeFiles, mergeRepairReply, entryOf, bundle, filesForPrompt, makeZip, typescriptFiles, typescriptEntry, validateProjectUpdate } from '../lib/files';
+import { SOURCE_ONLY_NOTICE, autoProjectPrompt, autoProjectRetry, inferProjectMode, isSourceOnlyLanguage, languageLabel, languageStatus, normalizeLanguagePreference, resolveProjectMode, sourceProjectEntry, sourceProjectIssue, sourceProjectPrompt, sourceProjectRetry, sourceRunGuide, stripProjectModeMarker, withWebProjectVisualGuidance } from '../lib/project-languages';
+import { SOURCE_ONLY_LABEL, describeChoice, resolveStack, sourceOnlySummary } from '../lib/stack';
+import { safeNextStepChips } from '../lib/next-steps';
 import { compileTypeScript } from '../lib/typescript-client';
 import { useAttach, Thumbs, AttachButton } from './Attach';
 import VoiceInput from './VoiceInput';
@@ -100,22 +102,15 @@ function projectIssue(files, language) {
   if (isSourceOnlyLanguage(language)) return sourceProjectIssue(files, language);
   return entryOf(files) ? '' : 'Include an HTML page such as index.html.';
 }
-function nextStepPrompts(last, language) {
-  if (!last || last.status !== 'done' || !last.changed?.length || last.responseOnly) return [];
-  const paths = last.changed.map((change) => change.path).join(' ').toLowerCase();
-  if (/auth|security|permission|billing|payment|checkout|migration|schema|database|middleware/.test(paths)) {
-    return ['Add focused tests for this change', 'Review edge cases and failure paths', 'Explain the security assumptions'];
-  }
-  if (isSourceOnlyLanguage(language)) {
-    return ['Add tests for the new behavior', 'Improve error handling and validation', 'Explain the project entry points'];
-  }
-  if (/\.html?$|\.css$|\.svg$/i.test(paths)) {
-    return ['Check the mobile layout', 'Improve keyboard and screen-reader accessibility', 'Polish spacing and visual hierarchy'];
-  }
-  return ['Add tests for the new behavior', 'Improve loading, empty and error states', 'Explain the changed files and key decisions'];
+// A reply that changes nothing, leaves out the entry page, or would blank the preview counts as a formatting slip.
+function updateIssue(previous, parsed, files, language, request) {
+  const basic = projectIssue(files, language);
+  if (basic) return basic;
+  const check = validateProjectUpdate({ previous, files, parsed, language, request });
+  return check.ok ? '' : check.reason;
 }
-// A reply that changes nothing, or leaves out its selected project's entry files, counts as a formatting slip.
-const slipped = (parsed, files, language) => (!parsed.files.length && !parsed.deletes.length) || !!projectIssue(files, language);
+const slipped = (parsed, files, language, previous = {}, request = '') =>
+  (!parsed.files.length && !parsed.deletes.length) || !!updateIssue(previous, parsed, files, language, request);
 const SYMBOL = { new: '+', edit: '~', del: '−' };
 const newId = () => globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
 
@@ -191,6 +186,8 @@ export default function Builder({ seed, onOpenMenu, banner }) {
   const [previewIssues, setPreviewIssues] = useState([]); // what the running preview reported
   const [previewCheck, setPreviewCheck] = useState('');   // 'Repairing…' while the self-check runs
   const [previewHeld, setPreviewHeld] = useState([]);     // paths the repair did not touch, to keep a user edit
+  const [previewProblem, setPreviewProblem] = useState(null); // a follow-up that would have blanked the preview
+  const [nextDismissed, setNextDismissed] = useState([]);     // next-step chips the user already used
   const [full, setFull] = useState(false);
   const [note, setNote] = useState('');
   const [tools, setTools] = useState([]);      // tools the agent is using or used for this request
@@ -277,6 +274,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
       importedPaths.has(change.path) || (change.kind === 'add' && !previouslyPresent.has(change.path)));
   }, [githubRepository, files]);
   const previewAllowed = !githubRepository || githubPreviewApproved;
+  const runGuide = useMemo(() => sourceRunGuide(files, language), [files, language]);
 
   function requestPreview() {
     if (githubRepository && !githubPreviewApproved && !sourceOnly && html) { setGitHubPreviewConsentOpen(true); return; }
@@ -468,7 +466,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     // user edited meanwhile is kept, and the reply no longer claims it.
     const merged = mergeRepairReply(filesRef.current, parsed, baseline);
     setPreviewHeld(merged.held); // the note stays up, with a way to check the kept edit again
-    if (!merged.changed.length || projectIssue(merged.files, projectLanguage)) return null;
+    if (!merged.changed.length || !validateProjectUpdate({ previous: filesRef.current, files: merged.files, parsed: merged.parsed, language: projectLanguage }).ok) return null;
     return { parsed: merged.parsed, files: merged.files, changed: merged.changed };
   }
 
@@ -494,8 +492,12 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     } // the bar stays usable: this runs when the current build ends
     const first = history.length === 0 && !hasFiles;
     const isGitHubProject = Boolean(githubRepository);
-    const requestedLanguage = language;
-    let projectLanguage = requestedLanguage === 'auto' ? '' : requestedLanguage;
+    const requestedLanguage = options.language || language;
+    // The stack for this request: a named language wins, then the stack in use, then the saved choice.
+    const stackChoice = requestedLanguage === 'auto'
+      ? resolveStack({ current: 'auto', preference: languagePreference, request: text })
+      : { stack: requestedLanguage, reason: '', source: 'explicit', kept: true };
+    let projectLanguage = stackChoice.stack;
     const makeLog = (mode = '') => {
       const tag = requestedLanguage === 'auto' ? `[auto${mode ? `:${mode}` : ''}] ` : requestedLanguage !== 'web' ? `[${requestedLanguage}] ` : '';
       return tag + (text || 'image only') + (imgs.length ? ` [${imgs.length} image]` : '');
@@ -519,7 +521,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     latestBuild.current = runKey;
     skip.current = false; okRef.current = false;
     setHistory((h) => [...h, { text: text || 'Build from the image', n: imgs.length, status: 'building', clientId: runKey }]);
-    if (!replaying) { setPrompt(''); a.clear(); } setErr(''); setLive(''); setMarks({}); setPreviewIssues([]); setPreviewCheck(''); setPreviewHeld([]); toolsRef.current = []; setTools([]); setBusy(true); setView(isSourceOnlyLanguage(projectLanguage) || (githubRepository && !githubPreviewApproved) ? 'code' : 'preview'); setPane('preview');
+    if (!replaying) { setPrompt(''); a.clear(); } setErr(''); setLive(''); setMarks({}); setPreviewIssues([]); setPreviewCheck(''); setPreviewHeld([]); setPreviewProblem(null); toolsRef.current = []; setTools([]); setBusy(true); setView(isSourceOnlyLanguage(projectLanguage) || (githubRepository && !githubPreviewApproved) ? 'code' : 'preview'); setPane('preview');
     if (first) {
       // Welcome screen fades out, then the build workspace fades in.
       if (instant) { setEntering(true); later(() => setEntering(false), 800); }
@@ -528,7 +530,11 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     reportTaskNotification(runKey, 'build', 'started');
     ctl.current = new AbortController();
     const baseSystem = isGitHubProject ? GITHUB_REPOSITORY_SYSTEM : requestedLanguage === 'auto' ? autoProjectPrompt() : projectLanguage === 'typescript' ? TYPESCRIPT_SYSTEM : isSourceOnlyLanguage(projectLanguage) ? sourceProjectPrompt(projectLanguage) : SYSTEM;
+    const stackHint = requestedLanguage === 'auto' && stackChoice.source === 'auto'
+      ? `\n\nSYNTH's own choice for this request: ${stackChoice.stack}. Reason: ${stackChoice.reason}. Use it unless the files you edit clearly need another format.`
+      : '';
     const system = withWebProjectVisualGuidance(baseSystem, { existingRepository: isGitHubProject })
+      + stackHint
       + (hasFiles ? `\n\nCurrent files:\n${filesForPrompt(files, selected)}` : '')
       + (recentContext ? `\n\nRecent project conversation for continuity (bounded and secondary to the current request):\n${recentContext}` : '')
       + COLLABORATION_GUIDANCE
@@ -543,7 +549,9 @@ export default function Builder({ seed, onOpenMenu, banner }) {
       let merged = mergeFiles(files, parsed);
       let tid = meta.tid;
       if (isGitHubProject) projectLanguage = requestedLanguage === 'auto' ? (inferProjectMode(merged.files) || 'auto') : requestedLanguage;
-      else if (requestedLanguage === 'auto') projectLanguage = resolveProjectMode(reply, merged.files);
+      else if (requestedLanguage === 'auto') projectLanguage = resolveProjectMode(reply, merged.files) || projectLanguage;
+      // A real Next.js app must never enter the browser preview: the files win over the mode marker.
+      if (!isGitHubProject && inferProjectMode(merged.files) === 'next') projectLanguage = 'next';
       logged = makeLog(projectLanguage);
       const noFileResponse = !parsed.files.length && !parsed.deletes.length;
       const cleanReply = stripProjectModeMarker(reply).trim();
@@ -563,7 +571,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
         return;
       }
       let repositorySlip = isGitHubProject ? (!parsed.files.length && !parsed.deletes.length && !reply.trim()) : false;
-      if ((!isGitHubProject && (!projectLanguage || slipped(parsed, merged.files, projectLanguage))) || repositorySlip) {
+      if ((!isGitHubProject && (!projectLanguage || slipped(parsed, merged.files, projectLanguage, files, text))) || repositorySlip) {
         // Formatting slip: count it against that model, then retry once on the next one.
         track({ mode: 'build', prompt: logged, reply: '[FORMAT] no usable files', model: 'auto', tid: meta.tid, error: true, conversationId, excludeFromLearning: toolsRef.current.some((tool) => tool.excludeFromLearning === true) });
         const meta2 = {};
@@ -582,10 +590,11 @@ export default function Builder({ seed, onOpenMenu, banner }) {
         tid = meta2.tid;
         if (isGitHubProject) projectLanguage = requestedLanguage === 'auto' ? (inferProjectMode(merged.files) || 'auto') : requestedLanguage;
         else if (requestedLanguage === 'auto') projectLanguage = resolveProjectMode(reply, merged.files) || projectLanguage;
+        if (!isGitHubProject && inferProjectMode(merged.files) === 'next') projectLanguage = 'next';
         logged = makeLog(projectLanguage);
       }
       repositorySlip = isGitHubProject ? (!parsed.files.length && !parsed.deletes.length && !reply.trim()) : false;
-      if ((!isGitHubProject && (!projectLanguage || slipped(parsed, merged.files, projectLanguage))) || repositorySlip) {
+      if ((!isGitHubProject && (!projectLanguage || slipped(parsed, merged.files, projectLanguage, files, text))) || repositorySlip) {
         const issue = projectLanguage ? projectIssue(merged.files, projectLanguage) : '';
         throw new Error(!projectLanguage
           ? 'SYNTHCODE could not identify a supported project mode. Name a language in your request or choose one in Settings, then try again.'
@@ -624,6 +633,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
       // Only a browser project that SYNTHCODE itself built can report problems from the preview frame.
       const previewSelfCheckable = !isGitHubProject && !isSourceOnlyLanguage(projectLanguage) && merged.changed.length > 0 && Boolean(entryOf(merged.files));
       setLanguage(projectLanguage);
+      const stackLine = requestedLanguage === 'auto' ? describeChoice({ stack: projectLanguage, source: stackChoice.source === 'auto' ? 'auto' : stackChoice.source }) : '';
       const resultView = isSourceOnlyLanguage(projectLanguage) || (githubRepository && !githubPreviewApproved) ? 'code' : 'preview';
       setView(resultView); setPane('preview'); setMobileTab(resultView === 'code' ? 'code' : 'preview');
       setFiles(merged.files);
@@ -670,7 +680,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
       }
       finishNotification('completed');
       const id = await track({ mode: 'build', prompt: logged, reply: `[files ${finalParsed.files.map((f) => f.path).join(', ')}] ` + (finalParsed.files[0]?.content || '').slice(0, 250), model: 'auto', tid, conversationId, excludeFromLearning: toolsRef.current.some((tool) => tool.excludeFromLearning === true), ...(options.regeneratedFrom ? { regeneratedFrom: options.regeneratedFrom } : {}) });
-      setHistory((current) => current.map((entry) => entry.clientId === runKey ? { ...entry, reply: finalReply, changed: allChanged, id, fb: 0, feedback: null, ...(previewFix ? { previewFix } : {}), ...(options.regeneratedFrom ? { regeneratedFrom: options.regeneratedFrom } : {}) } : entry));
+      setHistory((current) => current.map((entry) => entry.clientId === runKey ? { ...entry, reply: finalReply, changed: allChanged, id, fb: 0, feedback: null, ...(previewFix ? { previewFix } : {}), ...(stackLine ? { stackLine } : {}), ...(options.regeneratedFrom ? { regeneratedFrom: options.regeneratedFrom } : {}) } : entry));
       if (latestBuild.current === runKey) setLastBuildImages(imgs);
     } catch (e) {
       if (skip.current) { finishNotification('stopped'); setBusy(false); return; } // "New" was pressed while building
@@ -680,6 +690,8 @@ export default function Builder({ seed, onOpenMenu, banner }) {
       if (!aborted) { setErr(safeFrontendText(e.message.slice(0, 400))); setPane('prompt'); setMobileTab('chat'); track({ mode: 'build', prompt: logged, reply: '[ERROR] ' + e.message, model: 'auto', error: true, conversationId, excludeFromLearning: toolsRef.current.some((tool) => tool.excludeFromLearning === true) }); }
       if (!hasFiles) { setHistory([]); setLive(''); setPrompt(text); setLanguage(languagePreference); const failedView = isSourceOnlyLanguage(languagePreference) ? 'code' : 'preview'; setView(failedView); setMobileTab(failedView); } // nothing built yet: back to the welcome screen
       else { mark(aborted ? 'stopped' : 'failed'); setLive(''); } // keep the last good project
+      // The result was rejected: the files stay as they are, and the user chooses what next.
+      if (!aborted && hasFiles) setPreviewProblem({ message: safeFrontendText(e.message.slice(0, 300)), request: text, previous: filesRef.current });
     }
     setBusy(false);
   }
@@ -735,7 +747,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
 
   function reset() {
     if (busy) { skip.current = true; ctl.current?.abort(); }
-    setFiles({}); setDirs([]); setSelected(''); setMarks({}); toolsRef.current = []; setTools([]); setLive(''); setHistory([]); setErr(''); setLastBuildImages([]); projectConversation.current = ''; latestBuild.current = ''; setPane('prompt'); setPrompt(''); setQueued(''); setQueuedOptions(null); setCriticalRequest(null); setCriticalReview(null); setBusy(false); setFull(false); setView('preview'); setJustDone(false); setLanguage(languagePreference); setCompileState(null); setGitHubRepository(null); setGitHubPreviewApproved(false); setGitHubPreviewConsentOpen(false); setPreviewIssues([]); setPreviewCheck(''); setPreviewHeld([]);
+    setFiles({}); setDirs([]); setSelected(''); setMarks({}); toolsRef.current = []; setTools([]); setLive(''); setHistory([]); setErr(''); setLastBuildImages([]); projectConversation.current = ''; latestBuild.current = ''; setPane('prompt'); setPrompt(''); setQueued(''); setQueuedOptions(null); setCriticalRequest(null); setCriticalReview(null); setBusy(false); setFull(false); setView('preview'); setJustDone(false); setLanguage(languagePreference); setCompileState(null); setGitHubRepository(null); setGitHubPreviewApproved(false); setGitHubPreviewConsentOpen(false); setPreviewIssues([]); setPreviewCheck(''); setPreviewHeld([]); setPreviewProblem(null); setNextDismissed([]);
     a.clear();
   }
 
@@ -751,6 +763,30 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     if (!previewIssues.length || busy) return;
     const list = previewIssues.map((issue) => `- ${issue.text}`).join('\n');
     void build(`The preview reports these problems:\n${list}\n\nFix the cause of each one and keep everything that already works.`);
+  }
+
+  // The follow-up that was rejected: run it again, or put back the files from before it.
+  function retryPreviewProblem() {
+    const problem = previewProblem;
+    if (!problem || busy) return;
+    setPreviewProblem(null);
+    void build(problem.request);
+  }
+
+  function restorePreviewVersion() {
+    const problem = previewProblem;
+    if (!problem) return;
+    setPreviewProblem(null);
+    if (!problem.previous) return;
+    setFiles(problem.previous);
+    setSelected((current) => (current && current in problem.previous ? current : entryFor(problem.previous, language)));
+    flash('Restored the previous version');
+  }
+
+  // A source-only project can also have a browser version of its main screens, which this preview can run.
+  function previewVersion() {
+    if (busy || !hasFiles) return;
+    void build('Build a browser-preview version of the main screens of this project as one complete index.html with its CSS in a <style> block and plain browser JavaScript. Keep the same content, design and features, use Web mode, and keep the existing source files.', false, { language: 'web' });
   }
 
   // Runs the preview self-check again after a repair kept a user edit, so the kept edit is checked too.
@@ -830,7 +866,11 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     tabs[next].focus();
   };
   const last = history[history.length - 1];
-  const nextSteps = nextStepPrompts(last, language);
+  // The three chips follow the current project, the last request and the open preview problems.
+  const nextSteps = useMemo(() => {
+    if (busy || !last || last.status !== 'done' || last.responseOnly || !last.changed?.length) return [];
+    return safeNextStepChips({ files, language, request: last.text, history, problems: previewIssues, dismissed: nextDismissed });
+  }, [busy, last, files, language, history, previewIssues, nextDismissed]);
   const using = tools.find((t) => t.state === 'running');
   const projectName = githubRepository
     ? `${githubRepository.repository} · ${githubRepository.branch}`
@@ -974,6 +1014,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
               <div className="lastreq">
                 <small>Last request</small>
                 <p>{last.text}{last.n > 0 && ` (+${last.n} image${last.n > 1 ? 's' : ''})`}</p>
+                {last.stackLine && <p className="lr-stack">{last.stackLine}</p>}
                 <ToolRuns tools={last.status === 'building' ? tools : last.tools} compact />
                 <SourcesDisclosure sources={sourcesFromTools(last.status === 'building' ? tools : last.tools)} />
                 {last.changed && last.changed.length > 0 && (
@@ -1022,7 +1063,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
         </div>
         {err && <p className="err" role="alert">{err}</p>}
         {queued && <div className="queued"><span>Queued next: {queued}</span><button className="linkbtn" onClick={() => { setQueued(''); setQueuedOptions(null); }}>Cancel</button></div>}
-        {nextSteps.length > 0 && <details className="builder-next-steps"><summary><span><b>Good next steps</b><small>Relevant ideas to keep building</small></span><Chevron width="16" height="16" /></summary><div className="builder-next-step-list">{nextSteps.map((text) => <button key={text} className="builder-next-step" onClick={() => pick(text)} disabled={busy}>{text}</button>)}</div></details>}
+        {nextSteps.length > 0 && <details className="builder-next-steps"><summary><span><b>Good next steps</b><small>For this project's next step</small></span><Chevron width="16" height="16" /></summary><div className="builder-next-step-list">{nextSteps.map((chip) => <button key={chip.id} className="builder-next-step" onClick={() => { setNextDismissed((known) => (known.includes(chip.label) ? known : [...known, chip.label])); pick(chip.prompt); }} disabled={busy}>{chip.label}</button>)}</div></details>}
         <Thumbs a={a} />
         <NotificationSetupBanner category="build" />
         <div className="compose col compose-stack">
@@ -1082,6 +1123,15 @@ export default function Builder({ seed, onOpenMenu, banner }) {
           <div className="preview-browser-frame" style={{ width: WIDTH[dev] }}>
             <div className="preview-addressbar" aria-label="Preview address bar"><span className="preview-window-dots"><i /><i /><i /></span><span className="preview-address-lock" aria-hidden="true">●</span><span className="preview-host">synth.preview</span><span className="preview-address-path">/{selected || currentEntry || 'index.html'}</span><span className="preview-address-state">{previewCheck ? 'Checking' : busy ? 'Building' : 'Local'}</span></div>
             <div className="preview-browser-content">
+              {previewProblem && !busy && (
+                <div className="preview-problem" role="alert">
+                  <span><b>Kept your last good preview.</b> {previewProblem.message}</span>
+                  <span className="preview-problem-actions">
+                    <button type="button" className="sm" onClick={retryPreviewProblem}>Retry</button>
+                    <button type="button" className="sm" onClick={restorePreviewVersion}>Restore previous version</button>
+                  </span>
+                </div>
+              )}
               {previewHeld.length > 0 && !busy && (
                 <div className="preview-held" role="status">
                   <span>Kept your edit to {previewHeld.join(', ')}</span>
@@ -1093,8 +1143,8 @@ export default function Builder({ seed, onOpenMenu, banner }) {
                 ? <div className={'canvas' + (justDone ? ' reveal' : '') + (busy ? ' updating' : '')}><iframe key={frame} title="Preview" sandbox="allow-scripts allow-forms allow-modals" srcDoc={html} />{busy && <AssemblingOverlay />}</div>
                 : githubRepository && !githubPreviewApproved && !sourceOnly
                   ? <div className="github-preview-guard" role="note"><span className="github-preview-guard-mark" aria-hidden="true">!</span><div><b>Repository preview is paused</b><p>Imported code is not run automatically. Review the files, then choose Preview to approve it.</p></div></div>
-                  : sourceOnly
-                    ? <div className="source-only-preview" role="status"><span className="source-only-eyebrow">SOURCE EXPORT ONLY</span><h3>{busy ? `Generating ${languageLabel(language)} files…` : `${languageLabel(language)} project files`}</h3><p>{busy ? 'SYNTHCODE is generating text files; it is not compiling or running this project.' : SOURCE_ONLY_NOTICE}</p><div className="source-only-actions"><button type="button" className="primary" onClick={activateCodeView} disabled={!hasFiles}>Open source files</button><button type="button" onClick={download} disabled={!hasFiles || busy}>Download project ZIP</button></div></div>
+                                      : sourceOnly
+                    ? <div className="source-only-preview" role="status"><span className="source-only-eyebrow">{SOURCE_ONLY_LABEL}</span><h3>{busy ? `Generating ${languageLabel(language)} files…` : `${languageLabel(language)} project files`}</h3><p>{busy ? 'SYNTHCODE is generating text files; it is not compiling or running this project.' : sourceOnlySummary(language)}</p>{!busy && runGuide.length > 0 && <div className="source-run-guide"><b>Run it locally</b><ol>{runGuide.map((line) => <li key={line}><code>{line}</code></li>)}</ol></div>}<div className="source-only-actions"><button type="button" className="primary" onClick={activateCodeView} disabled={!hasFiles}>Open source files</button><button type="button" onClick={download} disabled={!hasFiles || busy}>Download project ZIP</button><button type="button" onClick={previewVersion} disabled={!hasFiles || busy}>Build a browser preview</button></div></div>
                     : busy ? <AssemblingPreview lines={live ? live.split('\n').length : 0} width={WIDTH[dev]} />
                       : tsCompiling ? <div className="ts-compile-status" role="status">Preparing the TypeScript preview…</div>
                         : tsCompileError ? <div className="ts-compile-error" role="alert"><b>TypeScript preview could not compile.</b>{'\n'}{tsCompileError}</div>
