@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CodeRain, WordCycle } from './Working';
 import { FilePlus, FolderPlus, Search, Chevron, Folder, Trash, Check, Close, Edit, Copy, ArrowLeft, FileIcon } from '../lib/icons';
-import { kindOf, buildTree, highlight, searchFiles, cleanPath } from '../lib/files';
+import { kindOf, buildTree, highlight, searchFiles, cleanPath, draftSave, diffLines } from '../lib/files';
 
 const FOLDER_RE = /^[\w@.\-]+(?:\/[\w@.\-]+)*$/;
 
@@ -19,6 +19,8 @@ export default function FileExplorer({ files, dirs, selected, onSelect, onSave, 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [confirm, setConfirm] = useState(false);
+  const [conflict, setConflict] = useState(null); // { current, diff } when the file changed under the draft
+  const baseRef = useRef('');                      // the file text the draft started from
   const [openTabs, setOpenTabs] = useState([]);
   const [show, setShow] = useState('view');
   const picked = useRef(false);
@@ -40,7 +42,7 @@ export default function FileExplorer({ files, dirs, selected, onSelect, onSave, 
   const colored = useMemo(() => (exists && !busy && !editing ? highlight(content) : ''), [exists, busy, editing, content]);
 
   useEffect(() => { if (busy) picked.current = false; }, [busy]);
-  useEffect(() => { setEditing(false); setConfirm(false); }, [selected]);
+  useEffect(() => { setEditing(false); setConfirm(false); setConflict(null); }, [selected]);
   useEffect(() => { const el = scroller.current; if (busy && el) el.scrollTop = el.scrollHeight; }, [content, busy]);
   useEffect(() => { if (selected && paths.includes(selected)) setOpenTabs((current) => current.includes(selected) ? current : [...current, selected].slice(-6)); }, [selected, paths]);
   useEffect(() => { setOpenTabs((current) => current.filter((path) => paths.includes(path))); }, [paths]);
@@ -66,7 +68,18 @@ export default function FileExplorer({ files, dirs, selected, onSelect, onSave, 
     }
     setAdding(''); setName(''); setMsg('');
   }
-  const save = () => { onSave(viewPath, draft); setEditing(false); };
+  const stopEdit = () => { setEditing(false); setConflict(null); };
+  const startEdit = () => { baseRef.current = content; setDraft(content); setConflict(null); setEditing(true); };
+  // A build writes the project files. Saving from the Code pane waits until it ends.
+  // A file that changed while the draft was open is never overwritten in silence.
+  const save = () => {
+    if (busy) return;
+    const current = files[viewPath] ?? '';
+    if (draftSave(baseRef.current, current, draft) === 'stale') { setConflict({ current }); return; }
+    onSave(viewPath, draft); stopEdit();
+  };
+  const keepMine = () => { onSave(viewPath, draft); stopEdit(); };
+  const useNew = () => { setDraft(conflict?.current ?? ''); stopEdit(); };
   const onEditKey = (event) => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); save(); }
     if (event.key === 'Tab') {
@@ -139,11 +152,30 @@ export default function FileExplorer({ files, dirs, selected, onSelect, onSave, 
                 <button className="iconbtn sm fback" onClick={showFiles} aria-label="Back to files"><ArrowLeft width="18" height="18" /></button>
                 <span className="fvpath" title={viewPath}>{viewPath}</span>
                 <span className="fvmeta">{lines} {lines === 1 ? 'line' : 'lines'}</span>
-                {busy ? <span className="fvlive"><i />writing</span>
+                {busy && editing ? <span className="fvlive fvpaused" role="status"><i />Editing paused while building</span>
+                  : busy ? <span className="fvlive"><i />writing</span>
                   : confirm ? <span className="fvact"><span className="fvmeta">Delete?</span><button className="iconbtn sm" onClick={() => { onDelete(viewPath); setConfirm(false); }} aria-label="Confirm delete"><Check width="18" height="18" /></button><button className="iconbtn sm" onClick={() => setConfirm(false)} aria-label="Cancel delete"><Close width="18" height="18" /></button></span>
-                    : editing ? <span className="fvact"><button className="primary sm" onClick={save}>Save</button><button className="sm" onClick={() => setEditing(false)}>Cancel</button></span>
-                      : <span className="fvact"><button className="iconbtn sm" onClick={() => { setDraft(content); setEditing(true); }} aria-label="Edit file" title="Edit"><Edit width="18" height="18" /></button><button className="iconbtn sm" onClick={() => onCopy(content)} aria-label="Copy file" title="Copy"><Copy width="18" height="18" /></button><button className="iconbtn sm" onClick={() => setConfirm(true)} aria-label="Delete file" title="Delete"><Trash width="18" height="18" /></button></span>}
+                    : editing ? <span className="fvact"><button className="primary sm" onClick={save}>Save</button><button className="sm" onClick={stopEdit}>Cancel</button></span>
+                      : <span className="fvact"><button className="iconbtn sm" onClick={startEdit} aria-label="Edit file" title="Edit"><Edit width="18" height="18" /></button><button className="iconbtn sm" onClick={() => onCopy(content)} aria-label="Copy file" title="Copy"><Copy width="18" height="18" /></button><button className="iconbtn sm" onClick={() => setConfirm(true)} aria-label="Delete file" title="Delete"><Trash width="18" height="18" /></button></span>}
               </div>
+              {conflict && (
+                <div className="fvconflict" role="alert">
+                  <b>This file changed while you were editing</b>
+                  <span className="fvconflict-actions">
+                    <button type="button" className="primary sm" onClick={keepMine}>Keep mine</button>
+                    <button type="button" className="sm" onClick={useNew}>Use new version</button>
+                    <button type="button" className="sm" onClick={() => setConflict((value) => (value ? { ...value, diff: !value.diff } : value))}>{conflict.diff ? 'Hide differences' : 'View differences'}</button>
+                  </span>
+                </div>
+              )}
+              {conflict?.diff && (
+                <div className="fvconflict-diff" role="group" aria-label="Your draft against the new version">
+                  <p className="fvconflict-legend"><i>−</i> only in the new version <i>+</i> only in your draft</p>
+                  {diffLines(conflict.current, draft).slice(0, 400).map((row, index) => (
+                    <div key={index} className={'fdiff ' + row.kind}><i>{row.kind === 'gone' ? '−' : row.kind === 'added' ? '+' : ' '}</i><span>{row.text || ' '}</span></div>
+                  ))}
+                </div>
+              )}
               {displayedTabs.length > 0 && <div className="file-tab-strip" role="tablist" aria-label="Open files">{displayedTabs.map((path) => {
                 const status = fileStatus(path);
                 return <button key={path} type="button" role="tab" aria-selected={path === viewPath} className={'file-tab' + (path === viewPath ? ' active' : '')} onClick={() => choose(path)} title={path}><FileIcon width="14" height="14" /><span>{path.split('/').pop()}</span>{status && <i className={'file-tab-status ' + status} aria-label={status === 'modified' || status === 'edit' ? 'Edited' : status === 'imported' ? 'Imported from GitHub' : 'New file'} />}</button>;
@@ -152,7 +184,7 @@ export default function FileExplorer({ files, dirs, selected, onSelect, onSave, 
                 {busy && <CodeRain />}
                 {busy && <span className="wchip"><i /><WordCycle />…</span>}
                 <div className="code-gutter" aria-hidden="true"><pre ref={lineGutter}>{lineNumbers}</pre></div>
-                {editing ? <textarea className="editor" value={draft} spellCheck={false} onChange={(event) => setDraft(event.target.value)} onScroll={syncLineGutter} onKeyDown={onEditKey} aria-label={'Edit ' + viewPath} autoFocus />
+                {editing ? <textarea className="editor" value={draft} readOnly={busy} spellCheck={false} onChange={(event) => setDraft(event.target.value)} onScroll={syncLineGutter} onKeyDown={onEditKey} aria-label={'Edit ' + viewPath} autoFocus />
                   : busy ? <pre className="code live" ref={scroller} onScroll={syncLineGutter}>{content}<span className="caret" /></pre>
                     : <pre className="code" onScroll={syncLineGutter}><code dangerouslySetInnerHTML={{ __html: colored }} /></pre>}
               </div>

@@ -4,7 +4,7 @@ import { streamChat, applyToolEvent } from '../lib/stream';
 import { track } from '../lib/track';
 import { withImages } from '../lib/images';
 import { useFollow } from '../lib/follow';
-import { parseFiles, mergeFiles, entryOf, bundle, filesForPrompt, makeZip, typescriptFiles, typescriptEntry } from '../lib/files';
+import { parseFiles, mergeFiles, mergeRepairReply, entryOf, bundle, filesForPrompt, makeZip, typescriptFiles, typescriptEntry } from '../lib/files';
 import { SOURCE_ONLY_NOTICE, autoProjectPrompt, autoProjectRetry, inferProjectMode, isSourceOnlyLanguage, languageLabel, languageStatus, normalizeLanguagePreference, resolveProjectMode, sourceProjectEntry, sourceProjectIssue, sourceProjectPrompt, sourceProjectRetry, stripProjectModeMarker, withWebProjectVisualGuidance } from '../lib/project-languages';
 import { compileTypeScript } from '../lib/typescript-client';
 import { useAttach, Thumbs, AttachButton } from './Attach';
@@ -29,6 +29,8 @@ import { safeFrontendText } from '../lib/brand-view.js';
 import { reportTaskNotification } from '../lib/notifications';
 import { diffGitHubProject } from '../lib/github-repo';
 import { criticalChangedPaths, criticalChangeReason, isClarifyingReply, isExplanationRequest } from '../lib/builder-safety';
+import { previewNonce, withPreviewProbe, readPreviewReport, previewIssueLines } from '../lib/preview-probe';
+import PreviewProblems from './PreviewProblems';
 
 const sourcesFromTools = (toolRuns) => (Array.isArray(toolRuns) ? toolRuns : []).flatMap((tool) => Array.isArray(tool?.sources) ? tool.sources : []);
 
@@ -161,7 +163,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [compileState, setCompileState] = useState(null);
   const [history, setHistory] = useState([]);   // { text, n, status: building | done | needs_input | needs_review | stopped | failed, changed: [{ path, kind }] }
-  const [files, setFiles] = useState({});       // the project: { 'index.html': '...', 'css/theme.css': '...' }
+  const [files, setFileState] = useState({});   // the project: { 'index.html': '...', 'css/theme.css': '...' }
   const [dirs, setDirs] = useState([]);         // empty folders the user created
   const [selected, setSelected] = useState(''); // file open in the Code tab
   const [marks, setMarks] = useState({});       // what the last build added or edited
@@ -186,6 +188,9 @@ export default function Builder({ seed, onOpenMenu, banner }) {
   const [criticalRequest, setCriticalRequest] = useState(null);
   const [criticalReview, setCriticalReview] = useState(null);
   const [frame, setFrame] = useState(0);
+  const [previewIssues, setPreviewIssues] = useState([]); // what the running preview reported
+  const [previewCheck, setPreviewCheck] = useState('');   // 'Repairing…' while the self-check runs
+  const [previewHeld, setPreviewHeld] = useState([]);     // paths the repair did not touch, to keep a user edit
   const [full, setFull] = useState(false);
   const [note, setNote] = useState('');
   const [tools, setTools] = useState([]);      // tools the agent is using or used for this request
@@ -195,6 +200,14 @@ export default function Builder({ seed, onOpenMenu, banner }) {
   const [githubPreviewApproved, setGitHubPreviewApproved] = useState(false);
   const [githubPreviewConsentOpen, setGitHubPreviewConsentOpen] = useState(false);
   const githubPreviewConsentDialog = useRef(null);
+  // The newest project files, kept beside the state copy. Work that waits (the preview self-check
+  // and its repair) reads this, so an edit made in the Code pane meanwhile is never lost.
+  const filesRef = useRef(files);
+  function setFiles(next) {
+    const value = typeof next === 'function' ? next(filesRef.current) : next;
+    filesRef.current = value;
+    setFileState(value);
+  }
   const buildRoot = useRef(null);
   const resizePointer = useRef(null);
   const a = useAttach();
@@ -206,6 +219,8 @@ export default function Builder({ seed, onOpenMenu, banner }) {
   const skip = useRef(false);
   const okRef = useRef(false);
   const toolsRef = useRef([]);
+  const probe = useRef({ issues: [], ready: false });
+  const previewId = useRef('');
   const noteT = useRef(null);
   const timers = useRef([]);
   const histFollow = useFollow(history);
@@ -372,7 +387,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
 
   const tsCompiling = language === 'typescript' && hasFiles && (compileState?.files !== files || compileState.status === 'loading');
   const tsCompileError = language === 'typescript' && compileState?.files === files && compileState.status === 'error' ? compileState.error : '';
-  const html = useMemo(() => {
+  const bundled = useMemo(() => {
     if (sourceOnly) return '';
     if (!tsProject) return bundle(files);
     if (compileState?.files !== files || compileState.status !== 'done') return '';
@@ -383,6 +398,22 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     }
     return bundle(previewFiles);
   }, [files, tsProject, sourceOnly, compileState]); // only Web/TypeScript browser projects reach the existing sandboxed preview
+  const previewKey = useMemo(() => previewNonce(bundled), [bundled]);
+  const html = useMemo(() => withPreviewProbe(bundled, previewKey), [bundled, previewKey]); // preview only: the probe is never written to project files
+  useEffect(() => { previewId.current = previewKey; }, [previewKey]);
+  useEffect(() => {
+    const onPreviewMessage = (event) => {
+      const report = readPreviewReport(event.data, previewId.current);
+      if (!report) return;
+      if (report.kind === 'ready') { probe.current.ready = true; return; }
+      const issues = probe.current.issues;
+      if (issues.length >= 8 || issues.some((issue) => issue.kind === report.kind && issue.text === report.text)) return;
+      probe.current.issues = [...issues, { kind: report.kind, text: report.text }];
+    };
+    window.addEventListener('message', onPreviewMessage);
+    return () => window.removeEventListener('message', onPreviewMessage);
+  }, []);
+
   const liveMap = useMemo(() => {
     if (!busy) return null;
     const o = {};
@@ -412,6 +443,35 @@ export default function Builder({ seed, onOpenMenu, banner }) {
   const flash = (m) => { setNote(m); clearTimeout(noteT.current); noteT.current = setTimeout(() => setNote(''), 2200); };
   const copyText = async (t) => { try { await navigator.clipboard.writeText(t); flash('Copied'); } catch { flash('Could not copy'); } };
   const saveBuildFeedback = (id, value, feedback) => setHistory((current) => current.map((entry) => entry.id === id ? { ...entry, fb: value, feedback } : entry));
+  // Waits for the new preview document, then reads what it reported. No new document means no new report.
+  async function collectPreviewIssues(mode) {
+    probe.current = { issues: [], ready: false };
+    const budget = mode === 'typescript' ? 9000 : 3500;
+    const start = Date.now();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    while (!probe.current.ready && Date.now() - start < budget) await new Promise((resolve) => setTimeout(resolve, 120));
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    return probe.current.issues.slice(0, 8);
+  }
+
+  // One repair request that sees the preview reports. Returns null when the reply changes nothing usable.
+  async function repairPreview(issues, projectLanguage, baseline) {
+    const base = projectLanguage === 'typescript' ? TYPESCRIPT_SYSTEM : SYSTEM;
+    const system = withWebProjectVisualGuidance(base)
+      + `\n\nCurrent files:\n${filesForPrompt(filesRef.current)}`
+      + '\n\nPreview repair:\n- The preview of this project reported the problems below. Fix the cause in the project files.\n- Keep the current design and every feature that already works. Make the smallest complete change.\n- Reply with one short sentence, then only the files you change, each with its complete new contents.';
+    const list = previewIssueLines(issues).map((line) => `- ${line}`).join('\n');
+    const user = [{ role: 'user', content: `The preview reported these problems:\n${list}\n\nFix them.` }];
+    const reply = await streamChat({ messages: user, system, mode: 'build' }, () => {}, ctl.current.signal, {});
+    const parsed = parseFiles(reply);
+    // Merge into the files as they are now, not as they were when the check started. A file the
+    // user edited meanwhile is kept, and the reply no longer claims it.
+    const merged = mergeRepairReply(filesRef.current, parsed, baseline);
+    setPreviewHeld(merged.held); // the note stays up, with a way to check the kept edit again
+    if (!merged.changed.length || projectIssue(merged.files, projectLanguage)) return null;
+    return { parsed: merged.parsed, files: merged.files, changed: merged.changed };
+  }
+
   const changeLanguagePreference = (value) => {
     const next = normalizeLanguagePreference(value);
     setLanguagePreference(next);
@@ -459,7 +519,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     latestBuild.current = runKey;
     skip.current = false; okRef.current = false;
     setHistory((h) => [...h, { text: text || 'Build from the image', n: imgs.length, status: 'building', clientId: runKey }]);
-    if (!replaying) { setPrompt(''); a.clear(); } setErr(''); setLive(''); setMarks({}); toolsRef.current = []; setTools([]); setBusy(true); setView(isSourceOnlyLanguage(projectLanguage) || (githubRepository && !githubPreviewApproved) ? 'code' : 'preview'); setPane('preview');
+    if (!replaying) { setPrompt(''); a.clear(); } setErr(''); setLive(''); setMarks({}); setPreviewIssues([]); setPreviewCheck(''); setPreviewHeld([]); toolsRef.current = []; setTools([]); setBusy(true); setView(isSourceOnlyLanguage(projectLanguage) || (githubRepository && !githubPreviewApproved) ? 'code' : 'preview'); setPane('preview');
     if (first) {
       // Welcome screen fades out, then the build workspace fades in.
       if (instant) { setEntering(true); later(() => setEntering(false), 800); }
@@ -561,6 +621,8 @@ export default function Builder({ seed, onOpenMenu, banner }) {
         finishNotification('needs_review');
         return;
       }
+      // Only a browser project that SYNTHCODE itself built can report problems from the preview frame.
+      const previewSelfCheckable = !isGitHubProject && !isSourceOnlyLanguage(projectLanguage) && merged.changed.length > 0 && Boolean(entryOf(merged.files));
       setLanguage(projectLanguage);
       const resultView = isSourceOnlyLanguage(projectLanguage) || (githubRepository && !githubPreviewApproved) ? 'code' : 'preview';
       setView(resultView); setPane('preview'); setMobileTab(resultView === 'code' ? 'code' : 'preview');
@@ -568,11 +630,47 @@ export default function Builder({ seed, onOpenMenu, banner }) {
       setMarks(Object.fromEntries(merged.changed.filter((c) => c.kind !== 'del').map((c) => [c.path, c.kind])));
       setSelected((s) => (s && s in merged.files ? s : entryFor(merged.files, projectLanguage)));
       mark('done', merged.changed); okRef.current = true;
-      finishNotification('completed');
+      setPreviewIssues([]);
       setJustDone(true); later(() => setJustDone(false), 900);
       setBusy(false); // finished: stop the working animations right away, before the logging call returns
-      const id = await track({ mode: 'build', prompt: logged, reply: `[files ${parsed.files.map((f) => f.path).join(', ')}] ` + (parsed.files[0]?.content || '').slice(0, 250), model: 'auto', tid, conversationId, excludeFromLearning: toolsRef.current.some((tool) => tool.excludeFromLearning === true), ...(options.regeneratedFrom ? { regeneratedFrom: options.regeneratedFrom } : {}) });
-      setHistory((current) => current.map((entry) => entry.clientId === runKey ? { ...entry, reply: stripProjectModeMarker(reply), id, fb: 0, feedback: null, ...(options.regeneratedFrom ? { regeneratedFrom: options.regeneratedFrom } : {}) } : entry));
+      setLive('');
+      let finalParsed = parsed;
+      let finalReply = stripProjectModeMarker(reply);
+      let allChanged = merged.changed;
+      let previewFix = null;
+      if (previewSelfCheckable) {
+        // The preview runs the new project in the browser. Read its reports and repair them in this same run.
+        try {
+          setPreviewCheck('Checking the preview…');
+          const checkStartedWith = filesRef.current;
+          let found = await collectPreviewIssues(projectLanguage);
+          if (found.length && latestBuild.current === runKey) {
+            setPreviewIssues(found);
+            setPreviewCheck(`Repairing ${found.length} preview problem${found.length === 1 ? '' : 's'}…`);
+            const fix = await repairPreview(found, projectLanguage, checkStartedWith);
+            if (fix && latestBuild.current === runKey) {
+              allChanged = [...merged.changed, ...fix.changed.filter((change) => !merged.changed.some((old) => old.path === change.path))];
+              setFiles(fix.files);
+              setMarks(Object.fromEntries(fix.changed.filter((change) => change.kind !== 'del').map((change) => [change.path, change.kind])));
+              setSelected((s) => (s && s in fix.files ? s : entryFor(fix.files, projectLanguage)));
+              mark('done', allChanged);
+              previewFix = { found: found.length };
+              finalParsed = fix.parsed;
+              finalReply = `Checked the running preview, repaired ${found.length} problem${found.length === 1 ? '' : 's'}, and updated the files.\n\n` + finalReply;
+              found = await collectPreviewIssues(projectLanguage);
+              if (latestBuild.current === runKey) setPreviewIssues(found);
+            }
+          }
+        } catch {
+          // The build itself is done. A stopped or failed repair must not undo the new files.
+          if (latestBuild.current !== runKey) return;
+        } finally {
+          setPreviewCheck('');
+        }
+      }
+      finishNotification('completed');
+      const id = await track({ mode: 'build', prompt: logged, reply: `[files ${finalParsed.files.map((f) => f.path).join(', ')}] ` + (finalParsed.files[0]?.content || '').slice(0, 250), model: 'auto', tid, conversationId, excludeFromLearning: toolsRef.current.some((tool) => tool.excludeFromLearning === true), ...(options.regeneratedFrom ? { regeneratedFrom: options.regeneratedFrom } : {}) });
+      setHistory((current) => current.map((entry) => entry.clientId === runKey ? { ...entry, reply: finalReply, changed: allChanged, id, fb: 0, feedback: null, ...(previewFix ? { previewFix } : {}), ...(options.regeneratedFrom ? { regeneratedFrom: options.regeneratedFrom } : {}) } : entry));
       if (latestBuild.current === runKey) setLastBuildImages(imgs);
     } catch (e) {
       if (skip.current) { finishNotification('stopped'); setBusy(false); return; } // "New" was pressed while building
@@ -637,7 +735,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
 
   function reset() {
     if (busy) { skip.current = true; ctl.current?.abort(); }
-    setFiles({}); setDirs([]); setSelected(''); setMarks({}); toolsRef.current = []; setTools([]); setLive(''); setHistory([]); setErr(''); setLastBuildImages([]); projectConversation.current = ''; latestBuild.current = ''; setPane('prompt'); setPrompt(''); setQueued(''); setQueuedOptions(null); setCriticalRequest(null); setCriticalReview(null); setBusy(false); setFull(false); setView('preview'); setJustDone(false); setLanguage(languagePreference); setCompileState(null); setGitHubRepository(null); setGitHubPreviewApproved(false); setGitHubPreviewConsentOpen(false);
+    setFiles({}); setDirs([]); setSelected(''); setMarks({}); toolsRef.current = []; setTools([]); setLive(''); setHistory([]); setErr(''); setLastBuildImages([]); projectConversation.current = ''; latestBuild.current = ''; setPane('prompt'); setPrompt(''); setQueued(''); setQueuedOptions(null); setCriticalRequest(null); setCriticalReview(null); setBusy(false); setFull(false); setView('preview'); setJustDone(false); setLanguage(languagePreference); setCompileState(null); setGitHubRepository(null); setGitHubPreviewApproved(false); setGitHubPreviewConsentOpen(false); setPreviewIssues([]); setPreviewCheck(''); setPreviewHeld([]);
     a.clear();
   }
 
@@ -647,6 +745,42 @@ export default function Builder({ seed, onOpenMenu, banner }) {
   const createFolder = (p) => setDirs((d) => (d.includes(p) ? d : [...d, p]));
   const deleteFile = (p) => { setFiles((f) => { const n = { ...f }; delete n[p]; return n; }); setSelected((s) => (s === p ? '' : s)); flash('Deleted ' + p); };
   const openFile = (p) => { setSelected(p); setView('code'); };
+
+  // A normal fix request that sees the reported problems. The self-check runs again after it.
+  function fixPreviewProblems() {
+    if (!previewIssues.length || busy) return;
+    const list = previewIssues.map((issue) => `- ${issue.text}`).join('\n');
+    void build(`The preview reports these problems:\n${list}\n\nFix the cause of each one and keep everything that already works.`);
+  }
+
+  // Runs the preview self-check again after a repair kept a user edit, so the kept edit is checked too.
+  async function recheckPreview() {
+    if (busy || previewCheck) return;
+    const projectLanguage = language;
+    const checkStartedWith = filesRef.current;
+    if (!ctl.current || ctl.current.signal.aborted) ctl.current = new AbortController();
+    setFrame((n) => n + 1); // a fresh preview document reports its problems again
+    setPreviewCheck('Checking the preview…');
+    try {
+      let found = await collectPreviewIssues(projectLanguage);
+      setPreviewIssues(found);
+      if (found.length) {
+        setPreviewCheck(`Repairing ${found.length} preview problem${found.length === 1 ? '' : 's'}…`);
+        const fix = await repairPreview(found, projectLanguage, checkStartedWith);
+        if (fix) {
+          setFiles(fix.files);
+          setMarks(Object.fromEntries(fix.changed.filter((change) => change.kind !== 'del').map((change) => [change.path, change.kind])));
+          setSelected((s) => (s && s in fix.files ? s : entryFor(fix.files, projectLanguage)));
+          found = await collectPreviewIssues(projectLanguage);
+          setPreviewIssues(found);
+        }
+      }
+    } catch {
+      // The check is optional. A failed or stopped re-check leaves the project as it is.
+    } finally {
+      setPreviewCheck('');
+    }
+  }
 
   // Several files download as a .zip, a single file as itself.
   function packaged() {
@@ -858,6 +992,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
                       : last.status === 'needs_review' ? 'Waiting for your review'
                       : last.status === 'stopped' ? 'Stopped'
                       : last.responseOnly ? 'Explained the project · files unchanged'
+                      : last.previewFix ? `Done · repaired ${last.previewFix.found} preview problem${last.previewFix.found === 1 ? '' : 's'}`
                       : last.changed && last.changed.length === 0 ? 'Done, nothing needed changing'
                       : 'Done, project updated'}
                   </span>
@@ -945,8 +1080,15 @@ export default function Builder({ seed, onOpenMenu, banner }) {
         {/* Both tabs stay mounted so the preview keeps its state when you look at the files and back. */}
         <div className="pane" hidden={view !== 'preview'}>
           <div className="preview-browser-frame" style={{ width: WIDTH[dev] }}>
-            <div className="preview-addressbar" aria-label="Preview address bar"><span className="preview-window-dots"><i /><i /><i /></span><span className="preview-address-lock" aria-hidden="true">●</span><span className="preview-host">synth.preview</span><span className="preview-address-path">/{selected || currentEntry || 'index.html'}</span><span className="preview-address-state">{busy ? 'Building' : 'Local'}</span></div>
+            <div className="preview-addressbar" aria-label="Preview address bar"><span className="preview-window-dots"><i /><i /><i /></span><span className="preview-address-lock" aria-hidden="true">●</span><span className="preview-host">synth.preview</span><span className="preview-address-path">/{selected || currentEntry || 'index.html'}</span><span className="preview-address-state">{previewCheck ? 'Checking' : busy ? 'Building' : 'Local'}</span></div>
             <div className="preview-browser-content">
+              {previewHeld.length > 0 && !busy && (
+                <div className="preview-held" role="status">
+                  <span>Kept your edit to {previewHeld.join(', ')}</span>
+                  <button type="button" className="sm" onClick={recheckPreview} disabled={Boolean(previewCheck)}>{previewCheck ? 'Checking…' : 'Re-run check'}</button>
+                </div>
+              )}
+              {html && previewAllowed && <PreviewProblems issues={previewIssues} busy={busy || Boolean(previewCheck)} onFix={fixPreviewProblems} onDismiss={() => setPreviewIssues([])} />}
               {html && previewAllowed
                 ? <div className={'canvas' + (justDone ? ' reveal' : '') + (busy ? ' updating' : '')}><iframe key={frame} title="Preview" sandbox="allow-scripts allow-forms allow-modals" srcDoc={html} />{busy && <AssemblingOverlay />}</div>
                 : githubRepository && !githubPreviewApproved && !sourceOnly

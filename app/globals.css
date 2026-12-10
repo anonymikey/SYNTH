@@ -542,6 +542,7 @@ button.glow:disabled{animation:none;box-shadow:none}
 .fvact{display:inline-flex;align-items:center;gap:4px;flex:none}
 .fvlive{display:inline-flex;align-items:center;gap:7px;flex:none;color:#bfeaff;font:600 12px ui-monospace,Menlo,Consolas,monospace}
 .fvlive i{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:blink 1.2s infinite ease-in-out}
+.fvlive.fvpaused{flex:0 1 auto;min-width:0;font:600 12px var(--font-body),system-ui,sans-serif;letter-spacing:0;white-space:nowrap}
 .fback{display:none}
 button.sm{min-height:34px;padding:4px 14px;font-size:13.5px;border-radius:10px}
 .editor{position:relative;z-index:2;flex:1;min-width:0;width:100%;resize:none;border:0;border-radius:0;background:#060a18;color:#d6e2ff;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;padding:16px;outline:none;tab-size:2;white-space:pre;overflow:auto}
@@ -1916,6 +1917,41 @@ html[data-theme="light"]{
 .preview-empty-mark{display:grid;place-items:center;width:52px;height:52px;margin-bottom:7px;border:1px solid rgba(130,160,255,.2);border-radius:16px;background:linear-gradient(145deg,rgba(34,211,238,.1),rgba(139,92,246,.12));color:#9ecaff;box-shadow:0 0 28px rgba(79,140,255,.08)}
 .preview-empty>b{color:#e1e9fb;font:650 15px/1.3 var(--head)}
 .preview-empty>p{max-width:340px;margin:0;color:#8692b0;font-size:11px;line-height:1.55}
+.preview-problems{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;display:flex;flex-direction:column;gap:8px;max-height:56%;overflow:auto;padding:10px 12px;border:1px solid rgba(251,146,60,.34);border-radius:13px;background:rgba(14,15,26,.96);box-shadow:0 16px 40px rgba(0,0,0,.45);backdrop-filter:blur(6px)}
+.preview-problems-head{display:flex;align-items:center;gap:8px}
+.preview-problems-mark{display:grid;place-items:center;flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:rgba(251,146,60,.16);color:#fbbf77;font:700 12px/1 var(--head)}
+.preview-problems-head>b{flex:1;min-width:0;color:#ffe0bb;font:650 12px/1.3 var(--head)}
+.preview-problems-close{display:grid;flex:0 0 auto;place-items:center;width:22px;height:22px;border:1px solid transparent;border-radius:7px;background:transparent;color:#8d97b3;font-size:15px;line-height:1;cursor:pointer}
+.preview-problems-close:hover{background:rgba(255,255,255,.06);color:#e6ecfb}
+.preview-problems-list{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.preview-problems-list li{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.preview-problem-kind{flex:0 0 auto;padding:2px 6px;border-radius:6px;background:rgba(251,146,60,.14);color:#f6c08a;font-size:9px;font-weight:650;line-height:1.5;letter-spacing:.04em;text-transform:uppercase}
+.preview-problem-kind.resource{background:rgba(56,189,248,.13);color:#8ddcff}
+.preview-problem-kind.blank{background:rgba(129,140,248,.15);color:#b8c0ff}
+.preview-problems-list li>span{min-width:0;color:#c9d2e8;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.preview-problems-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.preview-problems-actions .primary{padding:6px 10px;border-radius:9px;font-size:11px}
+.preview-problems-actions small{color:#7c88a6;font-size:10px}
+@media (max-width:640px){.preview-problems{left:8px;right:8px;bottom:8px;max-height:62%}}
+/* A repair kept a user edit: the note stays up with a way to check it again. */
+.preview-held{position:absolute;top:12px;left:12px;right:12px;z-index:4;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid rgba(96,165,250,.34);border-radius:11px;background:rgba(10,14,28,.95);box-shadow:0 12px 30px rgba(0,0,0,.4);backdrop-filter:blur(6px)}
+.preview-held>span{flex:1 1 220px;min-width:0;color:#dbe6ff;font:600 12px/1.4 var(--head)}
+.preview-held button{padding:6px 10px;border-radius:9px;font-size:11px}
+@media (max-width:640px){.preview-held{top:8px;left:8px;right:8px}}
+/* A draft whose file changed underneath: pick a version, or look at the two. */
+.fvconflict{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid rgba(251,146,60,.34);background:rgba(251,146,60,.1)}
+.fvconflict>b{flex:1 1 220px;min-width:0;color:#ffe0bb;font:650 12px/1.35 var(--head)}
+.fvconflict-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fvconflict-actions .sm{padding:5px 10px;border-radius:8px;font-size:11px}
+.fvconflict-diff{flex:none;max-height:32%;overflow:auto;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08);background:var(--file-pane-bg,#060a18);color:var(--file-editor-ink,#cfd9f2);font:11px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.fvconflict-legend{margin:0;padding:0 12px 6px;color:#8d97b3;font:11px/1.4 var(--font-body),system-ui,sans-serif}
+.fvconflict-legend i{margin-right:2px;font-style:normal}
+.fvconflict-legend i:last-of-type{margin-left:10px}
+.fvconflict-diff .fdiff{display:flex;gap:8px;padding:0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.fvconflict-diff .fdiff>i{flex:none;width:10px;color:#6f7b99;font-style:normal}
+.fvconflict-diff .fdiff>span{min-width:0}
+.fvconflict-diff .fdiff.gone{background:rgba(248,113,113,.14)}
+.fvconflict-diff .fdiff.added{background:rgba(74,222,128,.14)}
 .github-preview-guard{display:flex;align-items:center;justify-content:center;gap:14px;padding:28px;background:radial-gradient(ellipse at 50% 30%,rgba(251,191,36,.055),transparent 60%),#0c101c;color:#bdc7df}
 .github-preview-guard>div{max-width:420px}.github-preview-guard p{color:#8e9bb8;font-size:12px;line-height:1.6}
 .github-change-bar{display:flex;align-items:center;gap:9px;flex:none;min-width:0;padding:9px 12px;border-top:1px solid rgba(130,160,255,.12);background:linear-gradient(100deg,rgba(15,19,34,.98),rgba(16,15,33,.98))}

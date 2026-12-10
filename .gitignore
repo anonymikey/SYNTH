@@ -6,3 +6,5 @@ node_modules
 /public/esbuild.wasm
 **/__pycache__/
 *.py[cod]
+# Screenshots and images captured while checking the app. Generated, not source.
+artifacts/
