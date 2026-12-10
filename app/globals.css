@@ -1936,21 +1936,29 @@ html[data-theme="light"]{
 .preview-problems-actions .primary{padding:6px 10px;border-radius:9px;font-size:11px}
 .preview-problems-actions small{color:#7c88a6;font-size:10px}
 @media (max-width:640px){.preview-problems{left:8px;right:8px;bottom:8px;max-height:62%}}
+/* Preview notes stack in one column above the page, so two notes never cover each other. */
+.preview-notices{position:absolute;top:12px;left:12px;right:12px;z-index:5;display:grid;gap:8px;justify-items:stretch;max-height:calc(100% - 24px);overflow:auto}
 /* A repair kept a user edit: the note stays up with a way to check it again. */
-.preview-held{position:absolute;top:12px;left:12px;right:12px;z-index:4;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid rgba(96,165,250,.34);border-radius:11px;background:rgba(10,14,28,.95);box-shadow:0 12px 30px rgba(0,0,0,.4);backdrop-filter:blur(6px)}
+.preview-held{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid rgba(96,165,250,.34);border-radius:11px;background:rgba(10,14,28,.95);box-shadow:0 12px 30px rgba(0,0,0,.4);backdrop-filter:blur(6px)}
 .preview-held>span{flex:1 1 220px;min-width:0;color:#dbe6ff;font:600 12px/1.4 var(--head)}
-.preview-held button{padding:6px 10px;border-radius:9px;font-size:11px}
-@media (max-width:640px){.preview-held{top:8px;left:8px;right:8px}}
+/* The bar is dark in both themes, so its button keeps light colours. */
+.preview-held button{padding:6px 10px;border:1px solid rgba(96,165,250,.45);border-radius:9px;background:rgba(96,165,250,.16);color:#dbe6ff;font-size:11px}
+.preview-held button:hover:not(:disabled){background:rgba(96,165,250,.28)}
 /* A follow-up that would have blanked the preview: the files stay, and the user picks what happens next. */
-.preview-problem{position:absolute;top:12px;left:12px;right:12px;z-index:5;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--file-conflict-line,rgba(251,146,60,.34));border-radius:11px;background:var(--file-conflict-bg,rgba(251,146,60,.12));box-shadow:0 12px 30px rgba(0,0,0,.4);backdrop-filter:blur(6px)}
-.preview-problem>span:first-child{flex:1 1 220px;min-width:0;color:var(--file-conflict-ink,#ffe0bb);font:500 12px/1.45 var(--font-body),system-ui,sans-serif}
+/* Opaque, so the note keeps its contrast over a light or dark preview page. */
+.preview-problem{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid rgba(251,146,60,.45);border-radius:11px;background:#1b130a;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.preview-problem>span:first-child{flex:1 1 220px;min-width:0;color:#ffe6c9;font:500 12px/1.45 var(--font-body),system-ui,sans-serif}
 .preview-problem-actions{display:flex;gap:8px;flex-wrap:wrap}
-.preview-problem button{padding:6px 10px;border-radius:9px;font-size:11px}
-@media (max-width:640px){.preview-problem{top:8px;left:8px;right:8px}.preview-problem-actions{flex:1 1 100%}}
-/* The one line that says which stack was chosen and why. */
-.lr-stack{margin:0;color:var(--muted);font:400 10.5px/1.4 var(--font-body),system-ui,sans-serif}
+.preview-problem button{padding:6px 10px;border:1px solid rgba(251,146,60,.5);border-radius:9px;background:rgba(251,146,60,.16);color:#ffe6c9;font-size:11px}
+.preview-problem button:hover:not(:disabled){background:rgba(251,146,60,.26)}
+html[data-theme="light"] .preview-problem{background:#fff4e6;border-color:rgba(180,83,9,.4)}
+html[data-theme="light"] .preview-problem>span:first-child{color:#7c2d12}
+html[data-theme="light"] .preview-problem button{border-color:rgba(180,83,9,.4);background:rgba(251,146,60,.14);color:#7c2d12}
+@media (max-width:640px){.preview-notices{top:8px;left:8px;right:8px}.preview-problem-actions{flex:1 1 100%}}
+/* The one line that says which stack was chosen and why. It is a <p> inside .lastreq, so it must undo that clamp. */
+.lastreq p.lr-stack{display:block;margin:-2px 0 9px;padding:0;overflow:visible;-webkit-line-clamp:unset;-webkit-box-orient:initial;white-space:normal;color:var(--muted);font:400 11px/1.45 var(--font-body),system-ui,sans-serif;letter-spacing:0;text-transform:none}
 /* Local run steps for a source-only project. */
-.source-run-guide{display:grid;gap:4px;margin:10px 0 0;padding:9px 11px;border:1px solid rgba(130,160,255,.15);border-radius:10px;background:rgba(255,255,255,.03);text-align:left}
+.source-run-guide{display:grid;width:100%;max-width:100%;gap:4px;margin:10px 0 0;padding:9px 11px;border:1px solid rgba(130,160,255,.15);border-radius:10px;background:rgba(255,255,255,.03);text-align:left}
 .source-run-guide>b{color:var(--ink);font:650 10.5px/1.3 var(--head);letter-spacing:.02em}
 .source-run-guide ol{margin:0;padding-left:18px;color:var(--muted);font-size:11px;line-height:1.7}
 .source-run-guide code{font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:10.5px;color:var(--ink)}

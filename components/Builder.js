@@ -1123,19 +1123,23 @@ export default function Builder({ seed, onOpenMenu, banner }) {
           <div className="preview-browser-frame" style={{ width: WIDTH[dev] }}>
             <div className="preview-addressbar" aria-label="Preview address bar"><span className="preview-window-dots"><i /><i /><i /></span><span className="preview-address-lock" aria-hidden="true">●</span><span className="preview-host">synth.preview</span><span className="preview-address-path">/{selected || currentEntry || 'index.html'}</span><span className="preview-address-state">{previewCheck ? 'Checking' : busy ? 'Building' : 'Local'}</span></div>
             <div className="preview-browser-content">
-              {previewProblem && !busy && (
-                <div className="preview-problem" role="alert">
-                  <span><b>Kept your last good preview.</b> {previewProblem.message}</span>
-                  <span className="preview-problem-actions">
-                    <button type="button" className="sm" onClick={retryPreviewProblem}>Retry</button>
-                    <button type="button" className="sm" onClick={restorePreviewVersion}>Restore previous version</button>
-                  </span>
-                </div>
-              )}
-              {previewHeld.length > 0 && !busy && (
-                <div className="preview-held" role="status">
-                  <span>Kept your edit to {previewHeld.join(', ')}</span>
-                  <button type="button" className="sm" onClick={recheckPreview} disabled={Boolean(previewCheck)}>{previewCheck ? 'Checking…' : 'Re-run check'}</button>
+              {(previewProblem || previewHeld.length > 0) && !busy && (
+                <div className="preview-notices">
+                  {previewProblem && (
+                    <div className="preview-problem" role="alert">
+                      <span><b>Kept your last good preview.</b> {previewProblem.message}</span>
+                      <span className="preview-problem-actions">
+                        <button type="button" className="sm" onClick={retryPreviewProblem}>Retry</button>
+                        <button type="button" className="sm" onClick={restorePreviewVersion}>Restore previous version</button>
+                      </span>
+                    </div>
+                  )}
+                  {previewHeld.length > 0 && (
+                    <div className="preview-held" role="status">
+                      <span>Kept your edit to {previewHeld.join(', ')}</span>
+                      <button type="button" className="sm" onClick={recheckPreview} disabled={Boolean(previewCheck)}>{previewCheck ? 'Checking…' : 'Re-run check'}</button>
+                    </div>
+                  )}
                 </div>
               )}
               {html && previewAllowed && <PreviewProblems issues={previewIssues} busy={busy || Boolean(previewCheck)} onFix={fixPreviewProblems} onDismiss={() => setPreviewIssues([])} />}
