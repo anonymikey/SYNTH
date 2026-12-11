@@ -123,7 +123,7 @@ export default function Landing() {
           <Reveal variant="up">
             <div className="lu-card">
               <div className="lu-player">
-                <video controls playsInline preload="none" poster={latestUpdate.poster || undefined} aria-label={latestUpdate.videoLabel || latestUpdate.title}>
+                <video controls playsInline preload="metadata" muted autoPlay loop poster={latestUpdate.poster || undefined} aria-label={latestUpdate.videoLabel || latestUpdate.title}>
                   <source src={latestUpdate.video} type="video/mp4" />
                   Your browser does not support the video element.
                 </video>

@@ -42,7 +42,7 @@ export default async function DevUpdatePage({ params }) {
                 <section className="gh-update-article-video" aria-label="Video walkthrough">
                     <p>Watch the walkthrough</p>
                     <div className="gh-update-video">
-                        <video controls playsInline preload="metadata" poster={u.poster || undefined} aria-label={u.videoLabel || u.title} src={u.video} />
+                        <video controls playsInline preload="metadata" muted autoPlay loop poster={u.poster || undefined} aria-label={u.videoLabel || u.title} src={u.video} />
                     </div>
                 </section>
             )}

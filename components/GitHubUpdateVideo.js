@@ -8,7 +8,7 @@ const VIDEO_SRC = '/videos/synth-github-update.mp4';
 export function GitHubUpdateVideoPlayer({ className = '' }) {
   return (
     <div className={`gh-update-video ${className}`.trim()}>
-      <video controls playsInline preload="metadata" aria-label="SYNTHCODE GitHub integration walkthrough">
+      <video controls playsInline preload="metadata" muted autoPlay loop aria-label="SYNTHCODE GitHub integration walkthrough">
         <source src={VIDEO_SRC} type="video/mp4" />
         Your browser does not support the video element.
       </video>
