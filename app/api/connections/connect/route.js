@@ -1,4 +1,5 @@
 import { getConnection, deleteAccount, getAccount, logConnectionCall } from '../../../../lib/connection-store';
+import { maintenanceApiBlock } from '../../../../lib/maintenance.js';
 import { allowConnectionRequest } from '../../../../lib/skills-rate';
 import { readSkillsUser, requestOriginOk, skillsCookie, skillOwners } from '../../../../lib/skills-identity';
 import { callbackUri, revokeToken, startAuthorization } from '../../../../lib/oauth-pkce';
@@ -27,6 +28,8 @@ function ownersFor(request) {
 // Starts the sign-in for one connection. The browser receives the provider URL only; the
 // one-time state and the PKCE verifier stay on the server.
 export async function POST(request) {
+  const __maint = await maintenanceApiBlock('/api/connections/connect', request ?? null);
+  if (__maint) return __maint;
   if (!requestOriginOk(request)) return reply({ ok: false, error: CROSS_SITE }, 403);
   const body = await request.json().catch(() => ({}));
   const owners = ownersFor(request);
@@ -49,6 +52,8 @@ export async function POST(request) {
 
 // One-click disconnect: delete the stored token, then ask the provider to revoke it.
 export async function DELETE(request) {
+  const __maint = await maintenanceApiBlock('/api/connections/connect', request ?? null);
+  if (__maint) return __maint;
   if (!requestOriginOk(request)) return reply({ ok: false, error: CROSS_SITE }, 403);
   const owners = ownersFor(request);
   const gate = await allowConnectionRequest(owners.user, 'write');

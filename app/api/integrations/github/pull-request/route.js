@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { maintenanceApiBlock } from '../../../../../lib/maintenance.js';
 import { claimTemp, releaseTemp } from '../../../../../lib/db.js';
 import { fetchGitHubJson, hashGitHubOpaque, loadGitHubImportSnapshot, saveGitHubImportSnapshot, verifyGitHubRepositoryInstallation } from '../../../../../lib/github-app.js';
 import { safeFilePath } from '../../../../../lib/files.js';
@@ -22,6 +23,8 @@ function validSnapshot(id, snapshot, auth, installation, repositoryPage, reposit
 }
 
 export async function POST(request) {
+  const __maint = await maintenanceApiBlock('/api/integrations/github/pull-request', request ?? null);
+  if (__maint) return __maint;
   if (!hasSameOrigin(request)) return githubJson({ error: 'same_origin_required', message: 'Refresh SYNTH and try again.' }, 403);
   const auth = await requireGitHubSession(request);
   if (!auth.ok) return githubJson(publicIntegrationError(auth.state), auth.status);

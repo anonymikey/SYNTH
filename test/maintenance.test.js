@@ -10,7 +10,9 @@ import {
 
 const adminRoute = readFileSync(new URL('../app/api/admin/maintenance/route.js', import.meta.url), 'utf8');
 const statusRoute = readFileSync(new URL('../app/api/maintenance/status/route.js', import.meta.url), 'utf8');
-const middleware = readFileSync(new URL('../middleware.js', import.meta.url), 'utf8');
+const guardLib = readFileSync(new URL('../lib/maintenance.js', import.meta.url), 'utf8');
+const layout = readFileSync(new URL('../app/layout.js', import.meta.url), 'utf8');
+const chatRoute = readFileSync(new URL('../app/api/chat/route.js', import.meta.url), 'utf8');
 
 const on = { mode: 'on', title: 'Down', message: 'Back soon', endsAt: null };
 
@@ -119,10 +121,13 @@ test('admin route: owner-only, fail-closed without password, origin check, 409, 
   assert.doesNotMatch(adminRoute, /saved\.message|check\.setting\.message/, 'audit must not log message text');
   assert.match(statusRoute, /publicPayload/);
   assert.match(statusRoute, /no-store/);
-  assert.match(middleware, /NextResponse\.json/);
-  assert.match(middleware, /renderMaintenanceHtml/);
-  assert.doesNotMatch(middleware, /lib\/auth/);
-  assert.match(middleware, /5000/);
+  assert.match(guardLib, /maintenanceApiBlock/);
+  assert.match(guardLib, /Response\.json/);
+  assert.match(guardLib, /renderMaintenanceHtml/);
+  assert.doesNotMatch(guardLib, /from '\.\/auth\.js'/);
+  assert.match(layout, /activeMaintenanceForVisitor/);
+  assert.match(layout, /renderMaintenanceHtml/);
+  assert.match(chatRoute, /maintenanceApiBlock/);
 });
 
 test('upcomingStart: warns only within warnMinutes before start', () => {

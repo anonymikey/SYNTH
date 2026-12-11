@@ -1,4 +1,5 @@
 import { rate } from '../../../lib/db.js';
+import { maintenanceApiBlock } from '../../../lib/maintenance.js';
 import { rating } from '../../../lib/core.js';
 import { mediaRateLimit } from '../../../lib/media-limit.js';
 
@@ -6,6 +7,8 @@ const CATEGORIES = new Set(['inaccurate', 'poor-explanation', 'irrelevant', 'inc
 const cleanComment = (s) => String(s || '').trim().replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]').replace(/\d{7,}/g, '[number]').slice(0, 1000);
 
 export async function POST(req) {
+  const __maint = await maintenanceApiBlock('/api/feedback', req ?? null);
+  if (__maint) return __maint;
   try {
     const body = await req.json();
     const id = typeof body.id === 'string' ? body.id.slice(0, 64) : '';

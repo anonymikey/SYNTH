@@ -1,4 +1,5 @@
 import { isAdmin } from '../../../lib/auth';
+import { maintenanceApiBlock } from '../../../lib/maintenance.js';
 import { persistent } from '../../../lib/db';
 import { clearConsent, deleteAccount, deleteConnection, getAccount, getConnection, listAccounts, listConnectionAudit, listConnections, listConsents, logConnectionCall, publicConnection, saveConnection, setConnectionKilled, setConsent } from '../../../lib/connection-store';
 import { allowConnectionRequest } from '../../../lib/skills-rate';
@@ -26,6 +27,8 @@ function tooMany(gate, cookie) {
 }
 
 export async function GET(request) {
+  const __maint = await maintenanceApiBlock('/api/connections', request ?? null);
+  if (__maint) return __maint;
   try {
     const owners = ownersFor(request);
     const gate = await allowConnectionRequest(owners.user, 'read');
@@ -81,6 +84,8 @@ async function disconnect(connectionId, { userId, workspace }) {
 }
 
 export async function POST(request) {
+  const __maint = await maintenanceApiBlock('/api/connections', request ?? null);
+  if (__maint) return __maint;
   if (!requestOriginOk(request)) return reply({ ok: false, error: CROSS_SITE }, 403);
   let raw = '';
   try { raw = await request.text(); } catch { return reply({ ok: false, error: 'The connection data could not be read.' }, 400); }
@@ -138,6 +143,8 @@ export async function POST(request) {
 }
 
 export async function DELETE(request) {
+  const __maint = await maintenanceApiBlock('/api/connections', request ?? null);
+  if (__maint) return __maint;
   if (!requestOriginOk(request)) return reply({ ok: false, error: CROSS_SITE }, 403);
   if (!(await isAdmin())) return reply({ ok: false, error: OWNER_ONLY }, 403);
   const owners = ownersFor(request);

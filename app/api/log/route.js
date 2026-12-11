@@ -1,7 +1,10 @@
 import { addEvent } from '../../../lib/db.js';
+import { maintenanceApiBlock } from '../../../lib/maintenance.js';
 import { rating } from '../../../lib/core.js';
 const clean = (s, n) => String(s || '').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]').replace(/\d{7,}/g, '[number]').slice(0, n);
 export async function POST(req) {
+  const __maint = await maintenanceApiBlock('/api/log', req ?? null);
+  if (__maint) return __maint;
   try {
     const b = await req.json();
     if (!['chat', 'build'].includes(b.mode)) return Response.json({ error: 'bad mode' }, { status: 400 });

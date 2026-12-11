@@ -1,4 +1,5 @@
 import { githubIntegrationConfigured, getGitHubAppConfig, readGitHubCookie, resolveGitHubSession } from '../../../../../lib/github-app.js';
+import { maintenanceApiBlock } from '../../../../../lib/maintenance.js';
 import { githubJson } from '../../../../../lib/github-route.js';
 import { persistent } from '../../../../../lib/db.js';
 
@@ -6,6 +7,8 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(request) {
+  const __maint = await maintenanceApiBlock('/api/integrations/github/status', request ?? null);
+  if (__maint) return __maint;
   const configured = githubIntegrationConfigured();
   const storageReady = Boolean(persistent);
   if (!configured) return githubJson({ configured: false, storageReady, connected: false, account: null, installations: [] });
