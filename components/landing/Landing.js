@@ -8,6 +8,7 @@ import { Flow, EvolveLoop, DemoWindow, MockBuilder, MockVision, MockFallback, Mo
 import { Globe, Build, Phone, Chat, Flask, Arrow, Menu, Close } from '../../lib/icons';
 import CapabilityBanner from '../CapabilityBanner';
 import { GitHubUpdateVideoPlayer } from '../GitHubUpdateVideo';
+import { updates, formatDate } from '../../app/dev-updates/data';
 
 const TILES = [
   { k: 'website', t: 'Website', I: Globe, p: 'Build a modern, responsive website for ' },
@@ -59,6 +60,9 @@ export default function Landing() {
     return () => { el.removeEventListener('scroll', on); window.removeEventListener('resize', on); cancelAnimationFrame(raf); };
   }, []);
   useEffect(() => { const t = setInterval(() => setPh((p) => (p + 1) % HOLD.length), 3200); return () => clearInterval(t); }, []);
+
+  // Newest published update that has a walkthrough video; shown as the home page feature.
+  const latestUpdate = updates.find((u) => u.published && u.video);
 
   const go = () => { const q = text.trim(); router.push('/app?tab=' + (mode === 'ask' ? 'chat' : 'build') + (q ? '&q=' + encodeURIComponent(q) : '')); };
   const pick = (t) => { setMode(t.k === 'ask' ? 'ask' : 'build'); setText(t.p); setTimeout(() => { const b = box.current; if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }, 0); };
@@ -112,6 +116,32 @@ export default function Landing() {
         <Reveal><p className="cap">SYNTH routes each task to an available engine and recovers automatically when a service is busy.</p></Reveal>
         <Marquee items={CAPABILITIES} />
       </section>
+
+      {/* LATEST UPDATE */}
+      {latestUpdate && (
+        <section className="sec latest-update" aria-labelledby="latest-update-title">
+          <Reveal variant="up">
+            <div className="lu-card">
+              <div className="lu-player">
+                <video controls playsInline preload="none" poster={latestUpdate.poster || undefined} aria-label={latestUpdate.videoLabel || latestUpdate.title}>
+                  <source src={latestUpdate.video} type="video/mp4" />
+                  Your browser does not support the video element.
+                </video>
+              </div>
+              <div className="lu-copy">
+                <p className="lu-kicker"><span aria-hidden="true" /> Latest update · {formatDate(latestUpdate.date)}</p>
+                <h2 id="latest-update-title">{latestUpdate.title}</h2>
+                <p className="lu-summary">{latestUpdate.summary}</p>
+                <ul className="lu-tags">{latestUpdate.tags.map((t) => <li key={t}>{t}</li>)}</ul>
+                <div className="lu-actions">
+                  <Link href={`/dev-updates/${latestUpdate.slug}`} className="btn go">Read the update <Arrow /></Link>
+                  <Link href="/dev-updates" className="lu-secondary">All dev updates</Link>
+                </div>
+              </div>
+            </div>
+          </Reveal>
+        </section>
+      )}
 
       {/* PILLARS */}
       <section className="sec center" id="features">

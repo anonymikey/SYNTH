@@ -219,3 +219,22 @@
 @media(max-width:900px){.ld .gh-release .gh-release-card{grid-template-columns:1fr;gap:22px}.ld .gh-release-copy>p:not(.gh-release-kicker){max-width:680px}}
 @media(max-width:560px){.ld .gh-release .gh-release-card{padding:18px;border-radius:22px}.ld .gh-release-actions{align-items:stretch}.ld .gh-release-actions .btn,.ld .gh-release-secondary{flex:1 1 100%}.ld .gh-release-player{border-radius:13px}}
 @media(prefers-reduced-motion:reduce){.ld .gh-release-kicker>span{animation:none}}
+
+/* Latest update showcase: newest published Dev update with its walkthrough video. */
+.ld .latest-update .lu-card{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);align-items:center;gap:clamp(22px,4vw,48px);margin-top:8px;padding:clamp(18px,3.2vw,32px);border:1px solid rgba(137,164,255,.24);border-radius:28px;background:radial-gradient(70% 130% at 100% 0,rgba(41,81,190,.2),transparent 65%),linear-gradient(145deg,rgba(16,22,43,.96),rgba(8,11,20,.98));box-shadow:0 28px 90px rgba(20,52,160,.18),inset 0 1px rgba(255,255,255,.035)}
+.ld .latest-update .lu-player{min-width:0;aspect-ratio:16/9;overflow:hidden;border-radius:18px;background:#05070d;box-shadow:0 20px 54px rgba(0,0,0,.42)}
+.ld .latest-update .lu-player video{display:block;width:100%;height:100%;object-fit:cover;background:#05070d}
+.ld .latest-update .lu-copy{min-width:0}
+.ld .latest-update .lu-kicker{display:flex;align-items:center;gap:8px;margin:0 0 12px;color:#86e9ff;font-size:10px;font-weight:800;letter-spacing:.17em;text-transform:uppercase}
+.ld .latest-update .lu-kicker>span{width:8px;height:8px;border-radius:50%;background:#45dcff;box-shadow:0 0 14px rgba(69,220,255,.9);animation:pulse 1.8s ease-in-out infinite}
+.ld .latest-update .lu-copy h2{font-size:clamp(24px,3vw,36px);line-height:1.1;letter-spacing:-.03em}
+.ld .latest-update .lu-summary{margin:12px 0 0;color:#b9c5df;font-size:15px;line-height:1.65}
+.ld .latest-update .lu-tags{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}
+.ld .latest-update .lu-tags li{padding:5px 10px;border:1px solid rgba(139,190,255,.28);border-radius:999px;background:rgba(88,125,240,.1);color:#cfe0ff;font-size:11px;font-weight:650;letter-spacing:.02em}
+.ld .latest-update .lu-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:22px}
+.ld .latest-update .lu-actions .btn{min-height:44px;padding-inline:15px;font-size:13px}
+.ld .latest-update .lu-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 13px;border:1px solid rgba(255,255,255,.15);border-radius:12px;color:#dce7ff;font-size:13px;font-weight:650;transition:border-color .18s,background .18s}
+.ld .latest-update .lu-secondary:hover{border-color:rgba(139,190,255,.55);background:rgba(88,125,240,.12)}
+@media(max-width:900px){.ld .latest-update .lu-card{grid-template-columns:1fr;gap:20px}}
+@media(max-width:560px){.ld .latest-update .lu-card{padding:16px;border-radius:22px}.ld .latest-update .lu-player{border-radius:13px}.ld .latest-update .lu-actions{align-items:stretch}.ld .latest-update .lu-actions .btn,.ld .latest-update .lu-secondary{flex:1 1 100%}}
+@media(prefers-reduced-motion:reduce){.ld .latest-update .lu-kicker>span{animation:none}}
