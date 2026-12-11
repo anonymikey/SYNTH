@@ -1,4 +1,4 @@
-import { isAdmin } from '../../../../lib/auth';
+import { isAdmin } from '../../../../lib/auth.js';
 import { keyProblem, providerConfig } from '../../../../lib/env';
 import { providerHealth } from '../../../../lib/health';
 import { recent, lessons, getMeta, persistent, listJSON } from '../../../../lib/db';
@@ -18,8 +18,8 @@ function sparkMetrics(e) {
   };
 }
 
-export async function GET() {
-  if (!(await isAdmin())) return Response.json({ error: 'auth' }, { status: 401 });
+export async function GET(request) {
+  if (!(await isAdmin(request))) return Response.json({ error: 'auth' }, { status: 401 });
   const [evs, ls, focus, lastResult, entries, notificationSounds] = await Promise.all([recent(500), lessons(), getMeta('focus'), getMeta('lastResult'), listJSON('spark', 200), getMeta('notificationSounds')]);
   const day = Date.now() - 864e5;
   const count = (f) => evs.filter(f).length;

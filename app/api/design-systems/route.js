@@ -1,8 +1,8 @@
-import { isAdmin } from '../../../lib/auth';
-import { persistent } from '../../../lib/db';
-import { deleteDesignSystem, listDesignSystems, saveDesignSystem, setDefaultDesignSystem } from '../../../lib/design-store';
-import { allowDesignRequest } from '../../../lib/skills-rate';
-import { readSkillsUser, requestOriginOk, skillsCookie, skillOwners } from '../../../lib/skills-identity';
+import { isAdmin, ownerConfigured } from '../../../lib/auth.js';
+import { persistent } from '../../../lib/db.js';
+import { deleteDesignSystem, listDesignSystems, saveDesignSystem, setDefaultDesignSystem } from '../../../lib/design-store.js';
+import { allowDesignRequest } from '../../../lib/skills-rate.js';
+import { readSkillsUser, requestOriginOk, skillsCookie, skillOwners, workspaceConfigured } from '../../../lib/skills-identity.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +35,7 @@ export async function GET(request) {
     if (!gate.ok) return tooMany(gate, owners.cookie);
     const [personal, workspace] = await Promise.all([
       listDesignSystems('personal', owners.user),
-      listDesignSystems('workspace', owners.workspace),
+      workspaceConfigured() ? listDesignSystems('workspace', owners.workspace) : Promise.resolve([]),
     ]);
     return reply({
       ok: true,
@@ -46,7 +46,8 @@ export async function GET(request) {
         personal: personal.find((item) => item.isDefault)?.id || '',
         workspace: workspace.find((item) => item.isDefault)?.id || '',
       },
-      canManageWorkspace: (await isAdmin()),
+      canManageWorkspace: (await isAdmin(request)),
+      ownerConfigured: ownerConfigured(),
       persistent,
     }, 200, owners.cookie);
   } catch {
@@ -61,8 +62,8 @@ export async function POST(request) {
   if (raw.length > MAX_BODY) return reply({ ok: false, error: 'That design system is too large.' }, 413);
   let body;
   try { body = JSON.parse(raw || '{}'); } catch { return reply({ ok: false, error: 'The design system data is not valid JSON.' }, 400); }
-  const scope = body?.scope === 'workspace' ? 'workspace' : 'personal';
-  if (scope === 'workspace' && !(await isAdmin())) return reply({ ok: false, error: OWNER_ONLY }, 403);
+  const scope = (body?.scope === 'workspace' || body?.system?.scope === 'workspace') ? 'workspace' : 'personal';
+  if (scope === 'workspace' && !(await isAdmin(request))) return reply({ ok: false, error: OWNER_ONLY }, 403);
   const owners = ownersFor(request);
   const gate = await allowDesignRequest(owners.user, 'write');
   if (!gate.ok) return tooMany(gate, owners.cookie);
@@ -92,7 +93,7 @@ export async function DELETE(request) {
   const url = new URL(request.url);
   const id = url.searchParams.get('id') || '';
   const scope = url.searchParams.get('scope') === 'workspace' ? 'workspace' : 'personal';
-  if (scope === 'workspace' && !(await isAdmin())) return reply({ ok: false, error: OWNER_ONLY }, 403);
+  if (scope === 'workspace' && !(await isAdmin(request))) return reply({ ok: false, error: OWNER_ONLY }, 403);
   const owners = ownersFor(request);
   const gate = await allowDesignRequest(owners.user, 'write');
   if (!gate.ok) return tooMany(gate, owners.cookie);
