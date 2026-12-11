@@ -2026,6 +2026,21 @@ html[data-theme="light"] .preview-problem button{border-color:rgba(180,83,9,.4);
 .designs-ok{color:var(--ok)!important;opacity:1!important}
 .designs-bad{color:#f87171!important;opacity:1!important}
 @media (max-width:640px){.designs-panel{width:100%;max-width:100%}.designs-color-grid{grid-template-columns:1fr}}
+.connections-panel{width:min(720px,calc(100vw - 24px));max-width:min(720px,calc(100vw - 24px))}
+.conn-state{width:9px;height:9px;margin-top:5px;border-radius:50%;background:var(--muted);opacity:.5}
+.conn-state.ready{background:var(--ok);opacity:1}
+.conn-state.idle{background:#fbbf24;opacity:1}
+.conn-url{color:var(--muted);font-size:10.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.conn-ready{color:var(--ok)!important;opacity:1!important}
+.conn-fail{color:var(--danger)!important;opacity:1!important}
+.conn-btn{min-height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:9px;background:transparent;color:var(--ink);font-size:11.5px}
+.conn-btn:disabled{opacity:.5}
+.conn-audit{display:grid;gap:6px;padding-top:6px;border-top:1px solid var(--line)}
+.conn-audit>b{color:var(--ink);font-size:11.5px}
+.conn-audit ul{display:grid;gap:4px;margin:0;padding:0;list-style:none;max-height:min(32vh,280px);overflow:auto}
+.conn-audit li{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.7fr) minmax(0,1.3fr) auto minmax(0,.8fr);align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:10.5px}
+.conn-audit li span{overflow-wrap:anywhere}
+@media (max-width:640px){.connections-panel{width:100%;max-width:100%}.conn-audit li{grid-template-columns:1fr 1fr;row-gap:2px}}
 /* The / skill picker above the composer */
 .slash-skills{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 0 6px;color:var(--muted);font-size:10.5px}
 .slash-skill{min-height:30px;max-width:100%;padding:4px 9px;overflow:hidden;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.035);color:var(--ink);font:500 10.5px/1.2 var(--font-body),system-ui,sans-serif;text-overflow:ellipsis;white-space:nowrap}

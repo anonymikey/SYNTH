@@ -24,6 +24,7 @@ import FileExplorer from './FileExplorer';
 import BuilderLanguageSettings, { LanguageSettingsButton } from './BuilderLanguageSettings';
 import SkillsSettings from './SkillsSettings';
 import DesignSystemsSettings from './DesignSystemsSettings';
+import ConnectionsSettings from './ConnectionsSettings';
 import GitHubImportDialog from './GitHubImportDialog';
 import GitHubPullRequestDialog from './GitHubPullRequestDialog';
 import BuilderApprovalDialog from './BuilderApprovalDialog';
@@ -170,6 +171,14 @@ export default function Builder({ seed, onOpenMenu, banner }) {
   const [designsPersistent, setDesignsPersistent] = useState(true);
   const [designChoice, setDesignChoice] = useState('synth');
   const [designGitHubOptIn, setDesignGitHubOptIn] = useState(false);
+  const [connectionsOpen, setConnectionsOpen] = useState(false);
+  const [connections, setConnections] = useState([]);
+  const [connectionAccounts, setConnectionAccounts] = useState([]);
+  const [connectionAudit, setConnectionAudit] = useState([]);
+  const [connectionsAdmin, setConnectionsAdmin] = useState(false);
+  const [connectionsPersistent, setConnectionsPersistent] = useState(true);
+  const [connectionsLoading, setConnectionsLoading] = useState(false);
+  const [connectionTokensReady, setConnectionTokensReady] = useState(true);
   const [compileState, setCompileState] = useState(null);
   const [history, setHistory] = useState([]);   // { text, n, status: building | done | needs_input | needs_review | stopped | failed, changed: [{ path, kind }] }
   const [files, setFileState] = useState({});   // the project: { 'index.html': '...', 'css/theme.css': '...' }
@@ -270,6 +279,23 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     } catch {}
   }
   useEffect(() => { void loadDesignSystems(); }, []);
+  // Connections also live on the server. A token never reaches this browser.
+  async function loadConnections() {
+    setConnectionsLoading(true);
+    try {
+      const response = await fetch('/api/connections', { cache: 'no-store' });
+      const data = await response.json();
+      if (!data || !data.ok || !Array.isArray(data.connections)) return;
+      setConnections(data.connections);
+      setConnectionAccounts(Array.isArray(data.accounts) ? data.accounts : []);
+      setConnectionAudit(Array.isArray(data.audit) ? data.audit : []);
+      setConnectionsAdmin(Boolean(data.canManageWorkspace));
+      if (typeof data.persistent === 'boolean') setConnectionsPersistent(data.persistent);
+      if (typeof data.tokensReady === 'boolean') setConnectionTokensReady(data.tokensReady);
+    } catch {}
+    finally { setConnectionsLoading(false); }
+  }
+  useEffect(() => { void loadConnections(); }, []);
   useEffect(() => {
     if (!githubPreviewConsentOpen) return undefined;
     const previousFocus = document.activeElement;
@@ -979,6 +1005,8 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     return safeNextStepChips({ files, language, request: last.text, history, problems: previewIssues, dismissed: nextDismissed });
   }, [busy, last, files, language, history, previewIssues, nextDismissed]);
   const using = tools.find((t) => t.state === 'running');
+  const usableConnectionCount = connections.filter((connection) => connection.enabled !== false && !connection.killed
+    && (connection.auth !== 'oauth' || connectionAccounts.some((account) => account.connectionId === connection.id && account.status === 'connected'))).length;
   const projectName = githubRepository
     ? `${githubRepository.repository} · ${githubRepository.branch}`
     : String(history[0]?.text || '').replace(/\s+/g, ' ').trim().slice(0, 72) || 'New project';
@@ -988,9 +1016,10 @@ export default function Builder({ seed, onOpenMenu, banner }) {
       <section className={'bw template-home builder-welcome' + (leaving ? ' leaving' : '')} aria-label="SYNTHCODE welcome" {...a.dropProps}>
         <BuilderTopbar projectName={projectName} busy={busy} preference={languagePreference} onOpenMenu={onOpenMenu} onOpenSettings={() => setSettingsOpen(true)} />
         {banner && <div className="builder-capability">{banner}</div>}
-        <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} designCount={designs.length} onOpenDesignSystems={() => { setSettingsOpen(false); setDesignsOpen(true); }} />
+        <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} designCount={designs.length} onOpenDesignSystems={() => { setSettingsOpen(false); setDesignsOpen(true); }} connectionCount={usableConnectionCount} onOpenConnections={() => { setSettingsOpen(false); setConnectionsOpen(true); }} />
         <SkillsSettings open={skillsOpen} onClose={() => setSkillsOpen(false)} skills={skills} canManageWorkspace={skillsAdmin} persistent={skillsPersistent} onReload={loadSkills} />
         <DesignSystemsSettings open={designsOpen} onClose={() => setDesignsOpen(false)} systems={designs} canManageWorkspace={designsAdmin} persistent={designsPersistent} onReload={loadDesignSystems} projectChoice={designChoice} onChooseProject={setDesignChoice} githubProject={Boolean(githubRepository)} githubOptIn={designGitHubOptIn} onToggleGitHubOptIn={setDesignGitHubOptIn} />
+        <ConnectionsSettings open={connectionsOpen} onClose={() => setConnectionsOpen(false)} connections={connections} accounts={connectionAccounts} audit={connectionAudit} canManageWorkspace={connectionsAdmin} tokensReady={connectionTokensReady} persistent={connectionsPersistent} loading={connectionsLoading} onReload={loadConnections} />
         <GitHubImportDialog open={githubImportOpen} existingFiles={files} onClose={() => setGitHubImportOpen(false)} onImport={importGitHubProject} />
         <BuilderApprovalDialog request={criticalRequest} onCancelRequest={cancelCriticalRequest} onProceed={proceedCriticalRequest} />
         <div className="bw-scroll bw-home-scroll">
@@ -1087,9 +1116,10 @@ export default function Builder({ seed, onOpenMenu, banner }) {
 
   return (
     <section ref={buildRoot} className={'build' + (entering ? ' enter' : '') + (resizing ? ' is-resizing' : '')} data-pane={pane} data-mobile-tab={mobileTab} style={{ '--assistant-width': assistantCollapsed ? '58px' : `${assistantWidth}px` }} {...a.dropProps}>
-      <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} designCount={designs.length} onOpenDesignSystems={() => { setSettingsOpen(false); setDesignsOpen(true); }} />
+      <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} designCount={designs.length} onOpenDesignSystems={() => { setSettingsOpen(false); setDesignsOpen(true); }} connectionCount={usableConnectionCount} onOpenConnections={() => { setSettingsOpen(false); setConnectionsOpen(true); }} />
         <SkillsSettings open={skillsOpen} onClose={() => setSkillsOpen(false)} skills={skills} canManageWorkspace={skillsAdmin} persistent={skillsPersistent} onReload={loadSkills} />
         <DesignSystemsSettings open={designsOpen} onClose={() => setDesignsOpen(false)} systems={designs} canManageWorkspace={designsAdmin} persistent={designsPersistent} onReload={loadDesignSystems} projectChoice={designChoice} onChooseProject={setDesignChoice} githubProject={Boolean(githubRepository)} githubOptIn={designGitHubOptIn} onToggleGitHubOptIn={setDesignGitHubOptIn} />
+        <ConnectionsSettings open={connectionsOpen} onClose={() => setConnectionsOpen(false)} connections={connections} accounts={connectionAccounts} audit={connectionAudit} canManageWorkspace={connectionsAdmin} tokensReady={connectionTokensReady} persistent={connectionsPersistent} loading={connectionsLoading} onReload={loadConnections} />
       <GitHubImportDialog open={githubImportOpen} existingFiles={files} onClose={() => setGitHubImportOpen(false)} onImport={importGitHubProject} />
       <GitHubPullRequestDialog open={githubPullRequestOpen} repository={githubRepository} changes={githubChanges} onClose={() => setGitHubPullRequestOpen(false)} onCreated={(pullRequest) => setGitHubRepository((current) => current ? { ...current, submittedPullRequest: pullRequest } : current)} />
       <BuilderApprovalDialog request={criticalRequest} review={criticalReview} onCancelRequest={cancelCriticalRequest} onProceed={proceedCriticalRequest} onDiscard={discardCriticalReview} onApply={applyCriticalReview} />
