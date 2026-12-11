@@ -5,6 +5,11 @@
 // status ("shipped" | "coming-next" | "draft"), published (boolean),
 // video (path or null), poster (path or null), videoLabel (a short description for screen readers).
 // Newest first.
+// Find an update by slug.
+export function getUpdate(slug) {
+    return updates.find((u) => u.slug === slug);
+}
+
 export const updates = [
     {
         slug: 'connections',

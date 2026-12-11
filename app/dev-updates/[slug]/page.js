@@ -5,23 +5,24 @@ import { GitHubUpdateVideoPlayer } from '../../../components/GitHubUpdateVideo';
 
 // Server component: it reads the slug from the URL and renders one update. Do not add "use client" to this file.
 export function generateStaticParams() {
-    return updates.map((u) => ({ slug: u.slug }));
+    return updates.filter((u) => u.published).map((u) => ({ slug: u.slug }));
 }
 
 export async function generateMetadata({ params }) {
     const { slug } = await params;
     const u = getUpdate(slug);
-    if (!u) return { title: 'Update not found | SYNTH' };
+    if (!u || !u.published) return { title: 'Update not found | SYNTH' };
     return { title: `${u.title} | SYNTH dev updates`, description: u.summary };
 }
 
 export default async function DevUpdatePage({ params }) {
     const { slug } = await params;
     const u = getUpdate(slug);
-    if (!u) notFound();
+    if (!u || !u.published) notFound();
 
-    const i = updates.indexOf(u);
-    const newer = updates[i - 1], older = updates[i + 1];
+    const visible = updates.filter((x) => x.published);
+    const i = visible.indexOf(u);
+    const newer = visible[i - 1], older = visible[i + 1];
     return (
         <article className="du-article">
             <Link href="/dev-updates" className="du-back"><span aria-hidden="true">←</span> All updates</Link>
@@ -37,7 +38,15 @@ export default async function DevUpdatePage({ params }) {
                     <GitHubUpdateVideoPlayer />
                 </section>
             )}
-            <div className="du-body">{u.content.map((p, k) => <p key={k}>{p}</p>)}</div>
+            {u.slug !== 'synthcode-github-repository-workflow' && u.video && (
+                <section className="gh-update-article-video" aria-label="Video walkthrough">
+                    <p>Watch the walkthrough</p>
+                    <div className="gh-update-video">
+                        <video controls playsInline preload="metadata" poster={u.poster || undefined} aria-label={u.videoLabel || u.title} src={u.video} />
+                    </div>
+                </section>
+            )}
+            <div className="du-body">{u.details.map((p, k) => <p key={k}>{p}</p>)}</div>
             <nav className="du-pager" aria-label="More updates">
                 {newer ? <Link href={`/dev-updates/${newer.slug}`}><small>Newer</small><span>{newer.title}</span></Link> : <span />}
                 {older ? <Link href={`/dev-updates/${older.slug}`} className="next"><small>Older</small><span>{older.title}</span></Link> : <span />}

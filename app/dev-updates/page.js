@@ -11,6 +11,8 @@ export const metadata = {
 };
 
 export default function DevUpdatesPage() {
+    // Public list: hide draft / coming-next entries (published: false).
+    const visible = updates.filter((u) => u.published);
     return (
         <>
             <section className="du-hero">
@@ -21,7 +23,7 @@ export default function DevUpdatesPage() {
             <div className="du-subscribe"><SubscribeForm variant="updates" /></div>
             <div className="du-feature-banner"><CapabilityBanner variant="updates" /></div>
             <section className="du-grid" aria-label="Updates">
-                {updates.map((u) => (
+                {visible.map((u) => (
                     <article key={u.slug} className="du-card">
                         <div className="du-meta">
                             <time dateTime={u.date}>{formatDate(u.date)}</time>
