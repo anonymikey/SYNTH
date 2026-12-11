@@ -5,6 +5,7 @@ import Builder from '../../components/Builder';
 import { Chat as ChatIcon, Build as BuildIcon, Pin, Menu, Close, Panel } from '../../lib/icons';
 import Personalization from '../../components/Personalization';
 import CapabilityBanner from '../../components/CapabilityBanner';
+import MaintenanceBanner from '../../components/MaintenanceBanner';
 import NotificationManager from '../../components/NotificationManager';
 import WorkspaceBackground from '../../components/WorkspaceBackground';
 
@@ -90,6 +91,7 @@ export default function Home() {
           <img className="topmark" src="/logo-mark.png" alt="" />
           <div className="topttl"><h1 className="toptitle">{title}</h1>{tab === 'build' && <span className="topsub">Think. Build. Evolve.</span>}</div>
         </header>
+        <MaintenanceBanner />
         {tab === 'chat' && <CapabilityBanner variant="assistant" />}
         <div className="workspace-view chat-workspace" hidden={tab !== 'chat'}><Chat seed={seed.tab === 'chat' ? seed.q : ''} /></div>
         <div className="workspace-view builder-workspace" hidden={tab !== 'build'}><Builder seed={seed.tab === 'build' ? seed.q : ''} onOpenMenu={openBuilderMenu} banner={<CapabilityBanner variant="builder" />} /></div>

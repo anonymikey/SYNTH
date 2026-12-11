@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { modelLabel, providerLabel, safeFrontendText, serviceNodeLabel } from '../lib/brand-view.js';
 import { DEFAULT_NOTIFICATION_SOUND_DEFAULTS, NOTIFICATION_SOUND_OPTIONS, normalizeNotificationSoundDefaults, playNotificationSound } from '../lib/notifications';
+import MaintenanceAdmin from './MaintenanceAdmin';
 
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
 const pc = (v) => (v == null ? '—' : v + '%');
@@ -20,6 +21,7 @@ const STUDIO_SECTIONS = [
   ['tools', 'Agent tools', 'Availability, limits and recent calls'],
   ['routing', 'Routing diagnostics', 'Real request outcomes and fallbacks'],
   ['activity', 'Recent activity', 'Logged interactions and feedback'],
+  ['maintenance', 'Maintenance', 'Block visitors while you work'],
 ];
 
 function StudioSection({ id, title, description, active, onSelect, children }) {
@@ -610,6 +612,10 @@ export default function Admin() {
           ))}</tbody>
         </table></div>
       </section>
+      </StudioSection>
+
+      <StudioSection id="maintenance" title="Maintenance mode" description="Pause the site for visitors while you work" active={activeSection === 'maintenance'} onSelect={() => selectSection('maintenance')}>
+        <MaintenanceAdmin active={activeSection === 'maintenance'} />
       </StudioSection>
     </div>
   );
