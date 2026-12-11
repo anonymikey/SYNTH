@@ -37,6 +37,8 @@ export default function BuilderLanguageSettings({
   currentLanguage = 'auto',
   skillCount = 0,
   onOpenSkills,
+  designCount = 0,
+  onOpenDesignSystems,
 }) {
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
@@ -130,6 +132,14 @@ export default function BuilderLanguageSettings({
               ? `${skillCount} enabled skill${skillCount === 1 ? '' : 's'}. SYNTHCODE adds one only when a request matches it, or when you type /name. Skills are instructions; nothing in them runs.`
               : 'Add written instructions that SYNTHCODE can use when a request matches. Skills are instructions only; nothing in them runs.'}</p>
             <button type="button" className="skills-open" onClick={() => onOpenSkills?.()} disabled={busy}>Manage skills</button>
+          </section>
+
+          <section className="builder-language-section builder-designs-section" aria-labelledby="builder-designs-heading">
+            <label id="builder-designs-heading">Design systems</label>
+            <p>{designCount > 0
+              ? `${designCount} saved design system${designCount === 1 ? '' : 's'}. SYNTHCODE writes the chosen colours, type, spacing and radius as CSS variables. A design system is data; nothing in it runs.`
+              : 'Save colours, type, spacing and radius once, then use them in every project. A design system is data; nothing in it runs.'}</p>
+            <button type="button" className="skills-open" onClick={() => onOpenDesignSystems?.()} disabled={busy}>Manage design systems</button>
           </section>
 
           <p className="builder-settings-boundary">Python, Rust, Go, C++ and Node.js backend projects are source exports only. SYNTHCODE does not compile, test, run, host, or deploy them.</p>

@@ -1,0 +1,106 @@
+import { isAdmin } from '../../../lib/auth';
+import { persistent } from '../../../lib/db';
+import { deleteDesignSystem, listDesignSystems, saveDesignSystem, setDefaultDesignSystem } from '../../../lib/design-store';
+import { allowDesignRequest } from '../../../lib/skills-rate';
+import { readSkillsUser, requestOriginOk, skillsCookie, skillOwners } from '../../../lib/skills-identity';
+
+export const dynamic = 'force-dynamic';
+
+const MAX_BODY = 60000;
+const CROSS_SITE = 'This request came from another site. Reload the page and try again.';
+const OWNER_ONLY = 'Only the workspace owner can change a workspace design system.';
+
+function reply(body, status = 200, cookie, headers = {}) {
+  return Response.json(body, { status, headers: { ...(cookie ? { 'Set-Cookie': cookie } : {}), ...headers } });
+}
+
+function ownersFor(request) {
+  const owners = skillOwners(request);
+  return { ...owners, cookie: readSkillsUser(request) ? undefined : skillsCookie(owners.user) };
+}
+
+function tooMany(gate, cookie) {
+  return reply(
+    { ok: false, error: 'Too many design system requests. Wait a minute and try again.' },
+    429,
+    cookie,
+    { 'Retry-After': String(gate.retryAfter) },
+  );
+}
+
+export async function GET(request) {
+  try {
+    const owners = ownersFor(request);
+    const gate = await allowDesignRequest(owners.user, 'read');
+    if (!gate.ok) return tooMany(gate, owners.cookie);
+    const [personal, workspace] = await Promise.all([
+      listDesignSystems('personal', owners.user),
+      listDesignSystems('workspace', owners.workspace),
+    ]);
+    return reply({
+      ok: true,
+      systems: [...workspace, ...personal],
+      personal,
+      workspace,
+      defaults: {
+        personal: personal.find((item) => item.isDefault)?.id || '',
+        workspace: workspace.find((item) => item.isDefault)?.id || '',
+      },
+      canManageWorkspace: isAdmin(),
+      persistent,
+    }, 200, owners.cookie);
+  } catch {
+    return reply({ ok: false, error: 'Design systems could not be loaded. Try again.' }, 500);
+  }
+}
+
+export async function POST(request) {
+  if (!requestOriginOk(request)) return reply({ ok: false, error: CROSS_SITE }, 403);
+  let raw = '';
+  try { raw = await request.text(); } catch { return reply({ ok: false, error: 'The design system could not be read.' }, 400); }
+  if (raw.length > MAX_BODY) return reply({ ok: false, error: 'That design system is too large.' }, 413);
+  let body;
+  try { body = JSON.parse(raw || '{}'); } catch { return reply({ ok: false, error: 'The design system data is not valid JSON.' }, 400); }
+  const scope = body?.scope === 'workspace' ? 'workspace' : 'personal';
+  if (scope === 'workspace' && !isAdmin()) return reply({ ok: false, error: OWNER_ONLY }, 403);
+  const owners = ownersFor(request);
+  const gate = await allowDesignRequest(owners.user, 'write');
+  if (!gate.ok) return tooMany(gate, owners.cookie);
+  const owner = scope === 'workspace' ? owners.workspace : owners.user;
+  try {
+    if (body?.setDefault === true) {
+      const result = await setDefaultDesignSystem(String(body?.id || ''), { scope, owner });
+      if (!result.ok) return reply({ ok: false, error: result.error }, result.status || 400, owners.cookie);
+      return reply({ ok: true, defaultId: result.defaultId }, 200, owners.cookie);
+    }
+    const result = await saveDesignSystem({ ...(body?.system || {}), scope }, {
+      scope,
+      owner,
+      baseVersion: Number.isInteger(body?.baseVersion) ? body.baseVersion : undefined,
+    });
+    if (!result.ok) {
+      return reply({ ok: false, error: result.error, conflict: Boolean(result.conflict) }, result.status || 400, owners.cookie);
+    }
+    return reply({ ok: true, system: result.system }, 200, owners.cookie);
+  } catch {
+    return reply({ ok: false, error: 'The design system could not be saved. Try again.' }, 500, owners.cookie);
+  }
+}
+
+export async function DELETE(request) {
+  if (!requestOriginOk(request)) return reply({ ok: false, error: CROSS_SITE }, 403);
+  const url = new URL(request.url);
+  const id = url.searchParams.get('id') || '';
+  const scope = url.searchParams.get('scope') === 'workspace' ? 'workspace' : 'personal';
+  if (scope === 'workspace' && !isAdmin()) return reply({ ok: false, error: OWNER_ONLY }, 403);
+  const owners = ownersFor(request);
+  const gate = await allowDesignRequest(owners.user, 'write');
+  if (!gate.ok) return tooMany(gate, owners.cookie);
+  try {
+    const result = await deleteDesignSystem(id, { scope, owner: scope === 'workspace' ? owners.workspace : owners.user });
+    if (!result.ok) return reply({ ok: false, error: result.error }, result.status || 400, owners.cookie);
+    return reply({ ok: true, deleted: result.deleted }, 200, owners.cookie);
+  } catch {
+    return reply({ ok: false, error: 'The design system could not be removed. Try again.' }, 500, owners.cookie);
+  }
+}

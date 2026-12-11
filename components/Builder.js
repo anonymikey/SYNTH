@@ -9,6 +9,7 @@ import { SOURCE_ONLY_NOTICE, autoProjectPrompt, autoProjectRetry, inferProjectMo
 import { SOURCE_ONLY_LABEL, describeChoice, resolveStack, sourceOnlySummary } from '../lib/stack';
 import { safeNextStepChips } from '../lib/next-steps';
 import { planSkillUse, skillIndexPrompt, skillUseLine } from '../lib/skills';
+import { SYNTH_DESIGN_SYSTEM, designAudit, designPrompt } from '../lib/design-tokens';
 import { compileTypeScript } from '../lib/typescript-client';
 import { useAttach, Thumbs, AttachButton } from './Attach';
 import VoiceInput from './VoiceInput';
@@ -22,6 +23,7 @@ import Workflow from './Workflow';
 import FileExplorer from './FileExplorer';
 import BuilderLanguageSettings, { LanguageSettingsButton } from './BuilderLanguageSettings';
 import SkillsSettings from './SkillsSettings';
+import DesignSystemsSettings from './DesignSystemsSettings';
 import GitHubImportDialog from './GitHubImportDialog';
 import GitHubPullRequestDialog from './GitHubPullRequestDialog';
 import BuilderApprovalDialog from './BuilderApprovalDialog';
@@ -162,6 +164,12 @@ export default function Builder({ seed, onOpenMenu, banner }) {
   const [skills, setSkills] = useState([]);
   const [skillsAdmin, setSkillsAdmin] = useState(false);
   const [skillsPersistent, setSkillsPersistent] = useState(true);
+  const [designsOpen, setDesignsOpen] = useState(false);
+  const [designs, setDesigns] = useState([]);
+  const [designsAdmin, setDesignsAdmin] = useState(false);
+  const [designsPersistent, setDesignsPersistent] = useState(true);
+  const [designChoice, setDesignChoice] = useState('synth');
+  const [designGitHubOptIn, setDesignGitHubOptIn] = useState(false);
   const [compileState, setCompileState] = useState(null);
   const [history, setHistory] = useState([]);   // { text, n, status: building | done | needs_input | needs_review | stopped | failed, changed: [{ path, kind }] }
   const [files, setFileState] = useState({});   // the project: { 'index.html': '...', 'css/theme.css': '...' }
@@ -250,6 +258,18 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     } catch {}
   }
   useEffect(() => { void loadSkills(); }, []);
+  // Design systems also live on the server. The project keeps only the chosen id.
+  async function loadDesignSystems() {
+    try {
+      const response = await fetch('/api/design-systems', { cache: 'no-store' });
+      const data = await response.json();
+      if (!data || !data.ok || !Array.isArray(data.systems)) return;
+      setDesigns(data.systems);
+      setDesignsAdmin(Boolean(data.canManageWorkspace));
+      if (typeof data.persistent === 'boolean') setDesignsPersistent(data.persistent);
+    } catch {}
+  }
+  useEffect(() => { void loadDesignSystems(); }, []);
   useEffect(() => {
     if (!githubPreviewConsentOpen) return undefined;
     const previousFocus = document.activeElement;
@@ -300,6 +320,12 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     const query = value.slice(1).toLowerCase();
     return skills.filter((skill) => skill && skill.enabled !== false && String(skill.name).startsWith(query)).slice(0, 5);
   }, [prompt, skills]);
+
+  // The system for this project: the chosen one, or the built-in SYNTH default.
+  const designSystem = useMemo(() => {
+    if (designChoice === 'synth') return SYNTH_DESIGN_SYSTEM;
+    return designs.find((item) => item.id === designChoice) || SYNTH_DESIGN_SYSTEM;
+  }, [designChoice, designs]);
 
   function requestPreview() {
     if (githubRepository && !githubPreviewApproved && !sourceOnly && html) { setGitHubPreviewConsentOpen(true); return; }
@@ -374,6 +400,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     });
     setGitHubPreviewApproved(false);
     setGitHubPreviewConsentOpen(false);
+    setDesignGitHubOptIn(false); // an imported repository keeps its own styles until the user opts in
     setFull(false);
     setPane('preview');
     setView('code');
@@ -495,6 +522,21 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     return { parsed: merged.parsed, files: merged.files, changed: merged.changed };
   }
 
+  // One repair request when the project does not use the design system variables.
+  async function repairDesign(audit, projectLanguage, baseline) {
+    const base = projectLanguage === 'typescript' ? TYPESCRIPT_SYSTEM : isSourceOnlyLanguage(projectLanguage) ? sourceProjectPrompt(projectLanguage) : SYSTEM;
+    const system = withWebProjectVisualGuidance(base)
+      + `\n\nCurrent files:\n${filesForPrompt(filesRef.current)}`
+      + `\n\n${designPrompt(designSystem)}`
+      + '\n\nDesign repair:\n- The project does not use the design system variables. Add the variables and replace hard-coded colours, spacing and radii with them.\n- Keep the current layout and every feature that already works. Make the smallest complete change.\n- Reply with one short sentence, then only the files you change, each with its complete new contents.';
+    const user = [{ role: 'user', content: `The project does not use the design system: ${audit.reason}. Fix this.` }];
+    const reply = await streamChat({ messages: user, system, mode: 'build' }, () => {}, ctl.current.signal, {});
+    const parsed = parseFiles(reply);
+    const merged = mergeRepairReply(filesRef.current, parsed, baseline);
+    if (!merged.changed.length || !validateProjectUpdate({ previous: filesRef.current, files: merged.files, parsed: merged.parsed, language: projectLanguage }).ok) return null;
+    return { parsed: merged.parsed, files: merged.files, changed: merged.changed };
+  }
+
   const changeLanguagePreference = (value) => {
     const next = normalizeLanguagePreference(value);
     setLanguagePreference(next);
@@ -565,9 +607,16 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     // The model gets the skill names and descriptions, and the full text only for the chosen skill.
     const skillText = [skillIndexPrompt(skills), skillPlan.prompt].filter(Boolean).join('\n\n');
     const skillBlock = skillText ? `\n\n${skillText}` : '';
+    // A design system is data: the prompt gets checked CSS variables and short rules only.
+    const designApplies = !isGitHubProject || designGitHubOptIn;
+    const designText = designApplies
+      ? [designPrompt(designSystem), isSourceOnlyLanguage(projectLanguage) ? 'This is a source-only project: write these variables to a tokens.css file at the project root and import it from the main stylesheet.' : ''].filter(Boolean).join('\n\n')
+      : '';
+    const designBlock = designText ? `\n\n${designText}` : '';
     const system = withWebProjectVisualGuidance(baseSystem, { existingRepository: isGitHubProject })
       + stackHint
       + skillBlock
+      + designBlock
       + (hasFiles ? `\n\nCurrent files:\n${filesForPrompt(files, selected)}` : '')
       + (recentContext ? `\n\nRecent project conversation for continuity (bounded and secondary to the current request):\n${recentContext}` : '')
       + COLLABORATION_GUIDANCE
@@ -711,9 +760,34 @@ export default function Builder({ seed, onOpenMenu, banner }) {
           setPreviewCheck('');
         }
       }
+      // The design system must be in the output. If it is not, repair once.
+      let designFix = null;
+      if (designApplies && !isGitHubProject && latestBuild.current === runKey) {
+        try {
+          const audit = designAudit(filesRef.current, designSystem, { sourceOnly: isSourceOnlyLanguage(projectLanguage) });
+          if (!audit.ok) {
+            setPreviewCheck('Checking the design system…');
+            const fix = await repairDesign(audit, projectLanguage, filesRef.current);
+            if (fix && latestBuild.current === runKey) {
+              allChanged = [...allChanged, ...fix.changed.filter((change) => !allChanged.some((old) => old.path === change.path))];
+              setFiles(fix.files);
+              setMarks(Object.fromEntries(fix.changed.filter((change) => change.kind !== 'del').map((change) => [change.path, change.kind])));
+              setSelected((s) => (s && s in fix.files ? s : entryFor(fix.files, projectLanguage)));
+              mark('done', allChanged);
+              finalParsed = fix.parsed;
+              finalReply = 'Applied the design system variables and repaired the project CSS.\n\n' + finalReply;
+              designFix = { reason: audit.reason };
+            }
+          }
+        } catch {
+          // The build is done. A failed design repair must not undo the files.
+        } finally {
+          setPreviewCheck('');
+        }
+      }
       finishNotification('completed');
       const id = await track({ mode: 'build', prompt: logged, reply: `[files ${finalParsed.files.map((f) => f.path).join(', ')}] ` + (finalParsed.files[0]?.content || '').slice(0, 250), model: 'auto', tid, conversationId, excludeFromLearning: toolsRef.current.some((tool) => tool.excludeFromLearning === true), ...(options.regeneratedFrom ? { regeneratedFrom: options.regeneratedFrom } : {}) });
-      setHistory((current) => current.map((entry) => entry.clientId === runKey ? { ...entry, reply: finalReply, changed: allChanged, id, fb: 0, feedback: null, ...(previewFix ? { previewFix } : {}), ...(stackLine ? { stackLine } : {}), ...(skillLine ? { skillLine } : {}), ...(options.regeneratedFrom ? { regeneratedFrom: options.regeneratedFrom } : {}) } : entry));
+      setHistory((current) => current.map((entry) => entry.clientId === runKey ? { ...entry, reply: finalReply, changed: allChanged, id, fb: 0, feedback: null, ...(previewFix ? { previewFix } : {}), ...(designFix ? { designFix } : {}), ...(stackLine ? { stackLine } : {}), ...(skillLine ? { skillLine } : {}), ...(options.regeneratedFrom ? { regeneratedFrom: options.regeneratedFrom } : {}) } : entry));
       if (latestBuild.current === runKey) setLastBuildImages(imgs);
     } catch (e) {
       if (skip.current) { finishNotification('stopped'); setBusy(false); return; } // "New" was pressed while building
@@ -780,7 +854,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
 
   function reset() {
     if (busy) { skip.current = true; ctl.current?.abort(); }
-    setFiles({}); setDirs([]); setSelected(''); setMarks({}); toolsRef.current = []; setTools([]); setLive(''); setHistory([]); setErr(''); setLastBuildImages([]); projectConversation.current = ''; latestBuild.current = ''; setPane('prompt'); setPrompt(''); setQueued(''); setQueuedOptions(null); setCriticalRequest(null); setCriticalReview(null); setBusy(false); setFull(false); setView('preview'); setJustDone(false); setLanguage(languagePreference); setCompileState(null); setGitHubRepository(null); setGitHubPreviewApproved(false); setGitHubPreviewConsentOpen(false); setPreviewIssues([]); setPreviewCheck(''); setPreviewHeld([]); setPreviewProblem(null); setNextDismissed([]);
+    setFiles({}); setDirs([]); setSelected(''); setMarks({}); toolsRef.current = []; setTools([]); setLive(''); setHistory([]); setErr(''); setLastBuildImages([]); projectConversation.current = ''; latestBuild.current = ''; setPane('prompt'); setPrompt(''); setQueued(''); setQueuedOptions(null); setCriticalRequest(null); setCriticalReview(null); setBusy(false); setFull(false); setView('preview'); setJustDone(false); setLanguage(languagePreference); setCompileState(null); setGitHubRepository(null); setGitHubPreviewApproved(false); setGitHubPreviewConsentOpen(false); setDesignChoice('synth'); setDesignGitHubOptIn(false); setPreviewIssues([]); setPreviewCheck(''); setPreviewHeld([]); setPreviewProblem(null); setNextDismissed([]);
     a.clear();
   }
 
@@ -914,8 +988,9 @@ export default function Builder({ seed, onOpenMenu, banner }) {
       <section className={'bw template-home builder-welcome' + (leaving ? ' leaving' : '')} aria-label="SYNTHCODE welcome" {...a.dropProps}>
         <BuilderTopbar projectName={projectName} busy={busy} preference={languagePreference} onOpenMenu={onOpenMenu} onOpenSettings={() => setSettingsOpen(true)} />
         {banner && <div className="builder-capability">{banner}</div>}
-        <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} />
+        <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} designCount={designs.length} onOpenDesignSystems={() => { setSettingsOpen(false); setDesignsOpen(true); }} />
         <SkillsSettings open={skillsOpen} onClose={() => setSkillsOpen(false)} skills={skills} canManageWorkspace={skillsAdmin} persistent={skillsPersistent} onReload={loadSkills} />
+        <DesignSystemsSettings open={designsOpen} onClose={() => setDesignsOpen(false)} systems={designs} canManageWorkspace={designsAdmin} persistent={designsPersistent} onReload={loadDesignSystems} projectChoice={designChoice} onChooseProject={setDesignChoice} githubProject={Boolean(githubRepository)} githubOptIn={designGitHubOptIn} onToggleGitHubOptIn={setDesignGitHubOptIn} />
         <GitHubImportDialog open={githubImportOpen} existingFiles={files} onClose={() => setGitHubImportOpen(false)} onImport={importGitHubProject} />
         <BuilderApprovalDialog request={criticalRequest} onCancelRequest={cancelCriticalRequest} onProceed={proceedCriticalRequest} />
         <div className="bw-scroll bw-home-scroll">
@@ -1012,8 +1087,9 @@ export default function Builder({ seed, onOpenMenu, banner }) {
 
   return (
     <section ref={buildRoot} className={'build' + (entering ? ' enter' : '') + (resizing ? ' is-resizing' : '')} data-pane={pane} data-mobile-tab={mobileTab} style={{ '--assistant-width': assistantCollapsed ? '58px' : `${assistantWidth}px` }} {...a.dropProps}>
-      <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} />
+      <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} designCount={designs.length} onOpenDesignSystems={() => { setSettingsOpen(false); setDesignsOpen(true); }} />
         <SkillsSettings open={skillsOpen} onClose={() => setSkillsOpen(false)} skills={skills} canManageWorkspace={skillsAdmin} persistent={skillsPersistent} onReload={loadSkills} />
+        <DesignSystemsSettings open={designsOpen} onClose={() => setDesignsOpen(false)} systems={designs} canManageWorkspace={designsAdmin} persistent={designsPersistent} onReload={loadDesignSystems} projectChoice={designChoice} onChooseProject={setDesignChoice} githubProject={Boolean(githubRepository)} githubOptIn={designGitHubOptIn} onToggleGitHubOptIn={setDesignGitHubOptIn} />
       <GitHubImportDialog open={githubImportOpen} existingFiles={files} onClose={() => setGitHubImportOpen(false)} onImport={importGitHubProject} />
       <GitHubPullRequestDialog open={githubPullRequestOpen} repository={githubRepository} changes={githubChanges} onClose={() => setGitHubPullRequestOpen(false)} onCreated={(pullRequest) => setGitHubRepository((current) => current ? { ...current, submittedPullRequest: pullRequest } : current)} />
       <BuilderApprovalDialog request={criticalRequest} review={criticalReview} onCancelRequest={cancelCriticalRequest} onProceed={proceedCriticalRequest} onDiscard={discardCriticalReview} onApply={applyCriticalReview} />
