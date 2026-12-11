@@ -1,4 +1,5 @@
 import { emailConfigured, sendEmail, contactInbox } from '../../../lib/email';
+import { maintenanceApiBlock } from '../../../lib/maintenance.js';
 import { contactEmail } from '../../../lib/email-templates';
 import { mediaRateLimit } from '../../../lib/media-limit';
 
@@ -7,6 +8,8 @@ export const dynamic = 'force-dynamic';
 const clean = (value, max) => String(value || '').replace(/\r\n/g, '\n').trim().slice(0, max);
 
 export async function POST(req) {
+  const __maint = await maintenanceApiBlock('/api/contact', req ?? null);
+  if (__maint) return __maint;
   try {
     const limit = await mediaRateLimit(req, 'contact', 5);
     if (!limit.allowed) return Response.json({ ok: false, error: 'Too many messages. Try again in an hour.' }, { status: 429, headers: { 'Retry-After': '3600' } });

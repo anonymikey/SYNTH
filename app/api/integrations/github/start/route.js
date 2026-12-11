@@ -1,4 +1,5 @@
 import { buildGitHubAuthorizeUrl, createGitHubPkce, githubIntegrationConfigured, stateCookie, storeOAuthState } from '../../../../../lib/github-app.js';
+import { maintenanceApiBlock } from '../../../../../lib/maintenance.js';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -10,6 +11,8 @@ function redirect(location, cookie = '') {
 }
 
 export async function GET() {
+  const __maint = await maintenanceApiBlock('/api/integrations/github/start', null);
+  if (__maint) return __maint;
   if (!githubIntegrationConfigured()) return redirect('/app?integration=unavailable');
   const { state, verifier, challenge } = createGitHubPkce();
   try {

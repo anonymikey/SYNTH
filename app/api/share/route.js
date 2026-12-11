@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { maintenanceApiBlock } from '../../../lib/maintenance.js';
 import { putTemp, persistent } from '../../../lib/db.js';
 import { mediaRateLimit } from '../../../lib/media-limit.js';
 
@@ -8,6 +9,8 @@ const TTL_SECONDS = 24 * 60 * 60;
 const MAX_RESPONSE_CHARS = 12000;
 
 export async function POST(req) {
+  const __maint = await maintenanceApiBlock('/api/share', req ?? null);
+  if (__maint) return __maint;
   try {
     const body = await req.json();
     if (body.consent !== true) return Response.json({ error: 'Explicit consent is required to create a share link.' }, { status: 400 });

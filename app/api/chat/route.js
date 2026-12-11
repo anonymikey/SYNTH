@@ -1,4 +1,5 @@
 import { approved } from '../../../lib/db';
+import { maintenanceApiBlock } from '../../../lib/maintenance.js';
 import { providerConfig } from '../../../lib/env';
 import { classify } from '../../../lib/core';
 import { route } from '../../../lib/spark';
@@ -25,6 +26,8 @@ function clean(c) {
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter((p) => p.type === 'text').map((p) => p.text).join(' ') : '');
 
 export async function POST(req) {
+  const __maint = await maintenanceApiBlock('/api/chat', req ?? null);
+  if (__maint) return __maint;
   // Needs at least one usable configured chat provider.
   const providers = providerConfig();
   if (!providers.active.length) {

@@ -1,4 +1,5 @@
 import { fetchGitHubJson, verifyGitHubRepositoryInstallation } from '../../../../../lib/github-app.js';
+import { maintenanceApiBlock } from '../../../../../lib/maintenance.js';
 import { safeGitHubBranch, safeGitHubRepoName } from '../../../../../lib/github-repo.js';
 import { githubJson, publicIntegrationError, requireGitHubSession } from '../../../../../lib/github-route.js';
 
@@ -6,6 +7,8 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(request) {
+  const __maint = await maintenanceApiBlock('/api/integrations/github/branches', request ?? null);
+  if (__maint) return __maint;
   const auth = await requireGitHubSession(request);
   if (!auth.ok) return githubJson(publicIntegrationError(auth.state), auth.status);
   const params = new URL(request.url).searchParams;

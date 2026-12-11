@@ -1,4 +1,5 @@
 import { createGitHubImportSnapshot, fetchGitHubJson, verifyGitHubRepositoryInstallation } from '../../../../../lib/github-app.js';
+import { maintenanceApiBlock } from '../../../../../lib/maintenance.js';
 import { decodeGitHubTextBlob, listImportableTreeEntries, safeGitHubBranch, safeGitHubRepoName, validateGitHubImportSelection } from '../../../../../lib/github-repo.js';
 import { githubJson, hasSameOrigin, publicIntegrationError, readBoundedGitHubJson, requireGitHubSession } from '../../../../../lib/github-route.js';
 
@@ -23,6 +24,8 @@ async function mapLimit(items, limit, callback) {
 }
 
 export async function POST(request) {
+  const __maint = await maintenanceApiBlock('/api/integrations/github/import', request ?? null);
+  if (__maint) return __maint;
   if (!hasSameOrigin(request)) return githubJson({ error: 'same_origin_required', message: 'Refresh SYNTH and try again.' }, 403);
   const auth = await requireGitHubSession(request);
   if (!auth.ok) return githubJson(publicIntegrationError(auth.state), auth.status);

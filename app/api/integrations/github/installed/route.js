@@ -4,6 +4,7 @@ import {
   resolveGitHubSession,
   saveGitHubSession,
 } from '../../../../../lib/github-app.js';
+import { maintenanceApiBlock } from '../../../../../lib/maintenance.js';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -13,6 +14,8 @@ function redirect(location) {
 }
 
 export async function GET(request) {
+  const __maint = await maintenanceApiBlock('/api/integrations/github/installed', request ?? null);
+  if (__maint) return __maint;
   const sessionId = readGitHubCookie(request);
   if (!sessionId) return redirect('/app?integration=invalid');
   const url = new URL(request.url);

@@ -1,4 +1,5 @@
 import { isAdmin } from '../../../lib/auth';
+import { maintenanceApiBlock } from '../../../lib/maintenance.js';
 import { persistent } from '../../../lib/db';
 import { deleteDesignSystem, listDesignSystems, saveDesignSystem, setDefaultDesignSystem } from '../../../lib/design-store';
 import { allowDesignRequest } from '../../../lib/skills-rate';
@@ -29,6 +30,8 @@ function tooMany(gate, cookie) {
 }
 
 export async function GET(request) {
+  const __maint = await maintenanceApiBlock('/api/design-systems', request ?? null);
+  if (__maint) return __maint;
   try {
     const owners = ownersFor(request);
     const gate = await allowDesignRequest(owners.user, 'read');
@@ -55,6 +58,8 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  const __maint = await maintenanceApiBlock('/api/design-systems', request ?? null);
+  if (__maint) return __maint;
   if (!requestOriginOk(request)) return reply({ ok: false, error: CROSS_SITE }, 403);
   let raw = '';
   try { raw = await request.text(); } catch { return reply({ ok: false, error: 'The design system could not be read.' }, 400); }
@@ -88,6 +93,8 @@ export async function POST(request) {
 }
 
 export async function DELETE(request) {
+  const __maint = await maintenanceApiBlock('/api/design-systems', request ?? null);
+  if (__maint) return __maint;
   if (!requestOriginOk(request)) return reply({ ok: false, error: CROSS_SITE }, 403);
   const url = new URL(request.url);
   const id = url.searchParams.get('id') || '';

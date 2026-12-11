@@ -1,10 +1,13 @@
 import { subscribe, TOPICS } from '../../../lib/subscribers';
+import { maintenanceApiBlock } from '../../../lib/maintenance.js';
 import { emailConfigured } from '../../../lib/email';
 import { mediaRateLimit } from '../../../lib/media-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
+  const __maint = await maintenanceApiBlock('/api/subscribe', req ?? null);
+  if (__maint) return __maint;
   try {
     const limit = await mediaRateLimit(req, 'email-subscribe', 15);
     if (!limit.allowed) return Response.json({ ok: false, error: 'Too many subscription attempts. Try again later.' }, { status: 429, headers: { 'Retry-After': '3600' } });

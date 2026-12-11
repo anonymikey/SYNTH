@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { maintenanceApiBlock } from '../../../lib/maintenance.js';
 import { CF_MODELS, cloudflareRun, cloudflareReady } from '../../../lib/cloudflare.js';
 import { providerConfig } from '../../../lib/env.js';
 import { mediaRateLimit } from '../../../lib/media-limit.js';
@@ -32,6 +33,8 @@ async function logRun(id, started, status, error = '', failureStatus = 502) {
 }
 
 export async function POST(req) {
+  const __maint = await maintenanceApiBlock('/api/image', req ?? null);
+  if (__maint) return __maint;
   const started = Date.now(), id = tid();
   const cfg = providerConfig();
   if (!cfg.wantedCloudflare || cfg.cloudflare !== 'enabled' || !cloudflareReady()) {

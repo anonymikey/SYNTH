@@ -1,4 +1,5 @@
 import { fetchGitHubJson, verifyGitHubRepositoryInstallation } from '../../../../../lib/github-app.js';
+import { maintenanceApiBlock } from '../../../../../lib/maintenance.js';
 import { listImportableTreeEntries, safeGitHubBranch, safeGitHubRepoName } from '../../../../../lib/github-repo.js';
 import { githubJson, publicIntegrationError, requireGitHubSession } from '../../../../../lib/github-route.js';
 
@@ -8,6 +9,8 @@ export const revalidate = 0;
 function validSha(value) { return /^[a-f0-9]{40}$/i.test(String(value || '')); }
 
 export async function GET(request) {
+  const __maint = await maintenanceApiBlock('/api/integrations/github/tree', request ?? null);
+  if (__maint) return __maint;
   const auth = await requireGitHubSession(request);
   if (!auth.ok) return githubJson(publicIntegrationError(auth.state), auth.status);
   const params = new URL(request.url).searchParams;

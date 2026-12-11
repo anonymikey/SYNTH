@@ -1,4 +1,5 @@
 import { getMeta, setMeta } from '../../../../lib/db';
+import { maintenanceApiBlock } from '../../../../lib/maintenance.js';
 import { emailConfigured, updateFrom, sendBulk } from '../../../../lib/email';
 import { listSubscribers } from '../../../../lib/subscribers';
 import { updateEmail } from '../../../../lib/email-templates';
@@ -14,6 +15,8 @@ const RECORDED_LIMIT = 60;
 // The first run treats the archive as history and mails only the newest entry, so turning the
 // schedule on never re-sends old updates. A failed send is not recorded, so the next run retries.
 export async function GET(req) {
+  const __maint = await maintenanceApiBlock('/api/cron/updates', req ?? null);
+  if (__maint) return __maint;
   if (!process.env.CRON_SECRET || req.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) return new Response('Unauthorized', { status: 401 });
   if (!emailConfigured()) return Response.json({ skipped: 'email_not_configured' });
 
