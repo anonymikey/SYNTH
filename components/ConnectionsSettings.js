@@ -39,6 +39,7 @@ export default function ConnectionsSettings({
   connections = [],
   accounts = [],
   audit = [],
+  consents = [],
   canManageWorkspace = false,
   tokensReady = true,
   persistent = true,
@@ -78,6 +79,8 @@ export default function ConnectionsSettings({
   if (!open || typeof document === 'undefined') return null;
 
   const accountFor = (id) => accounts.find((account) => account.connectionId === id);
+  const consentFor = (id) => consents.find((entry) => entry.connectionId === id);
+  const hostOf = (url) => { try { return new URL(String(url || '')).host; } catch { return 'the server'; } };
 
   async function send(body) {
     setBusy(true); setProblem(''); setNote('');
@@ -135,6 +138,11 @@ export default function ConnectionsSettings({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function consent(connection, accept) {
+    const data = await send({ action: 'consent', connectionId: connection.id, accept });
+    if (data) setNote(accept ? `${connection.name} may now receive your request text.` : `${connection.name} may not receive your request text.`);
   }
 
   async function kill(connection) {
@@ -268,6 +276,7 @@ export default function ConnectionsSettings({
                 {connections.map((connection) => {
                   const account = accountFor(connection.id);
                   const state = accountState(connection, account);
+                  const accepted = consentFor(connection.id);
                   return (
                     <li className="skills-row" key={connection.id}>
                       <span className={'conn-state ' + state.tone} aria-hidden="true" />
@@ -277,8 +286,11 @@ export default function ConnectionsSettings({
                         <small>Read-only · {connection.allowedTools.length} tool{connection.allowedTools.length === 1 ? '' : 's'} · {connection.auth === 'oauth' ? 'OAuth' : 'no sign-in'}{connection.enabled === false ? ' · off' : ''}</small>
                         <small className={state.tone === 'ready' ? 'conn-ready' : ''}>{state.label}{account ? ` · last used ${when(account.lastUsedAt)}` : ''}</small>
                         {account?.scopes?.length > 0 && <small>Scopes: {account.scopes.join(', ')}</small>}
+                        <small className={accepted ? 'conn-ready' : ''}>This connection sends your request text to {hostOf(connection.url)}. {accepted ? 'Allowed.' : 'Not allowed yet.'}</small>
                       </div>
                       <div className="skills-row-actions">
+                        {!accepted && <button type="button" className="conn-btn" onClick={() => { void consent(connection, true); }} disabled={busy || connection.killed}>Allow request text</button>}
+                        {accepted && <button type="button" className="conn-btn" onClick={() => { void consent(connection, false); }} disabled={busy}>Withdraw</button>}
                         {connection.auth === 'oauth' && !account && <button type="button" className="conn-btn" onClick={() => { void connect(connection); }} disabled={busy || connection.killed}>Connect</button>}
                         {connection.auth === 'oauth' && account && <button type="button" className="conn-btn" onClick={() => { void disconnect(connection); }} disabled={busy}>Disconnect</button>}
                         {canManageWorkspace && <button type="button" className="conn-btn" onClick={() => { void kill(connection); }} disabled={busy}>{connection.killed ? 'Allow' : 'Stop'}</button>}
@@ -312,7 +324,7 @@ export default function ConnectionsSettings({
         </div>
 
         <footer className="builder-settings-foot">
-          <span>Read-only. Every call is shown in the chat and logged.</span>
+          <span>Read-only. The first call needs your acceptance. Every call is shown in the chat and logged.</span>
           <button type="button" className="primary settings-done" onClick={onClose}>Done</button>
         </footer>
       </aside>

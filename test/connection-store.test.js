@@ -2,24 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   accountKey,
+  clearConsent,
   connectionKey,
   deleteAccount,
   deleteConnection,
   getAccount,
   getConnection,
+  getConsent,
   listAccounts,
   listConnectionAudit,
   listConnections,
+  listConsents,
   logConnectionCall,
   saveAccount,
   saveConnection,
   setConnectionKilled,
+  setConsent,
   touchAccount,
 } from '../lib/connection-store.js';
 import { CONNECTION_LIMITS } from '../lib/connections.js';
 import { sealToken } from '../lib/token-vault.js';
 
-const KEY = 'store-test-token-key-1234567890';
+const KEY = 'a'.repeat(64);
 let counter = 0;
 const workspace = () => `ws_${Date.now()}_${counter++}`;
 const user = () => `user_${Date.now()}_${counter++}`;
@@ -106,7 +110,7 @@ test('an account stores only a sealed token and lists without it', async () => {
   const me = user();
   const connectionId = 'cn_account1';
   const token = 'account-token-value-123456';
-  const sealed = sealToken(token);
+  const sealed = sealToken(token, { userId: me, connectionId });
   const saved = await saveAccount({ connectionId, userId: me, sealedToken: sealed, scopes: ['notes.read'], expiresAt: Date.now() + 60000 });
   assert.equal(saved.ok, true);
   assert.equal(saved.account.status, 'connected');
@@ -153,4 +157,41 @@ test('every call leaves an audit row with who, connection, tool, size and status
   const rows = await listConnectionAudit(5);
   assert.equal(rows[0].tool, 'notes.list');
   assert.equal(rows[0].ms, 42);
+});
+
+test('an audit row holds no argument, no result body and no secret', async () => {
+  const secret = 'access-token-value-abcdef123456';
+  const row = await logConnectionCall({
+    userId: 'someone',
+    connectionId: 'cn_none',
+    connection: 'notes',
+    tool: 'notes.list',
+    status: 'error',
+    ms: 1,
+    bytes: 0,
+    error: `Bearer ${secret} was refused`,
+    args: { query: 'the private query' },
+    result: 'the full result body',
+  });
+  assert.deepEqual(Object.keys(row).sort(), ['bytes', 'connection', 'connectionId', 'error', 'ms', 'status', 'tool', 'ts', 'who']);
+  const text = JSON.stringify(row);
+  assert.equal(text.includes(secret), false);
+  assert.equal(text.includes('[token]'), true);
+  assert.equal(text.includes('the private query'), false);
+  assert.equal(text.includes('the full result body'), false);
+});
+
+test('a consent belongs to one user and one server address', async () => {
+  const me = user();
+  const connectionId = 'cn_consent1';
+  assert.equal(await getConsent(connectionId, me), null);
+  assert.equal((await setConsent(connectionId, me, { url: 'https://mcp.example.com/mcp' })).ok, true);
+  const stored = await getConsent(connectionId, me);
+  assert.equal(stored.url, 'https://mcp.example.com/mcp');
+  assert.ok(stored.at > 0);
+  assert.equal(await getConsent(connectionId, user()), null, 'another browser has no consent');
+  assert.equal((await listConsents(me)).length, 1);
+  assert.equal(JSON.stringify(await listConsents(me)).includes('query'), false);
+  assert.equal((await clearConsent(connectionId, me)).ok, true);
+  assert.equal(await getConsent(connectionId, me), null);
 });

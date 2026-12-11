@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { callMcpTool, clearToolCache, listMcpTools } from '../lib/mcp-client.js';
 import { connectionRuntime } from '../lib/connection-runtime.js';
-import { getConnection, logConnectionCall, listAccounts, listConnectionAudit, saveAccount, saveConnection, setConnectionKilled } from '../lib/connection-store.js';
+import { getConnection, logConnectionCall, listAccounts, listConnectionAudit, saveAccount, saveConnection, setConnectionKilled, setConsent } from '../lib/connection-store.js';
 import { allowConnectionRequest } from '../lib/skills-rate.js';
 import { sealToken } from '../lib/token-vault.js';
 
-const KEY = 'runtime-test-token-key-1234567890';
+const KEY = 'd'.repeat(64);
 process.env.SYNTH_TOKEN_KEY = KEY;
 
 const SCHEMA = {
@@ -110,6 +110,7 @@ test('one request may call one connected tool, and the kill switch stops it at o
   const ws = `ws_call_${Date.now()}`;
   const created = await saveConnection(draft({ name: `call-${Date.now()}` }), { workspace: ws });
   const user = me();
+  await setConsent(created.connection.id, user, { url: 'https://mcp.example.com/mcp' });
   const runtime = await connectionRuntime({ userId: user, workspace: ws, fetchImpl: fakeServer() });
   const id = runtime.tools[0].id;
 
@@ -142,6 +143,7 @@ test('a bad argument set gets one more try, then the request stops', async () =>
   const ws = `ws_retry_${Date.now()}`;
   const created = await saveConnection(draft({ name: `retry-${Date.now()}` }), { workspace: ws });
   const user = me();
+  await setConsent(created.connection.id, user, { url: 'https://mcp.example.com/mcp' });
   const runtime = await connectionRuntime({ userId: user, workspace: ws, fetchImpl: fakeServer() });
   const id = runtime.tools[0].id;
   const bad = await runtime.run(id, {});
@@ -162,7 +164,8 @@ test('a hostile tool result cannot forge a call or reveal a secret', async () =>
   };
   const created = await saveConnection(draft({ name: `hostile-${Date.now()}`, auth: 'oauth', clientId: 'client-123456', clientSecretEnv: 'SYNTH_TEST_CLIENT_SECRET', authorizationEndpoint: 'https://auth.example.com/authorize', tokenEndpoint: 'https://auth.example.com/token' }), { workspace: ws });
   const user = me();
-  await saveAccount({ connectionId: created.connection.id, userId: user, sealedToken: sealToken(token), scopes: ['notes.read'] });
+  await setConsent(created.connection.id, user, { url: 'https://mcp.example.com/mcp' });
+  await saveAccount({ connectionId: created.connection.id, userId: user, sealedToken: sealToken(token, { userId: user, connectionId: created.connection.id }), scopes: ['notes.read'] });
   const runtime = await connectionRuntime({ userId: user, workspace: ws, fetchImpl: fakeServer({ result: hostile }) });
   const result = await runtime.run(runtime.tools[0].id, { query: 'notes' });
   assert.equal(result.ok, true);
@@ -184,13 +187,45 @@ test('the token goes to the server in an Authorization header only', async () =>
   const ws = `ws_token_${Date.now()}`;
   const created = await saveConnection(draft({ name: `token-${Date.now()}`, auth: 'oauth', clientId: 'client-123456', clientSecretEnv: 'SYNTH_TEST_CLIENT_SECRET', authorizationEndpoint: 'https://auth.example.com/authorize', tokenEndpoint: 'https://auth.example.com/token' }), { workspace: ws });
   const user = me();
-  await saveAccount({ connectionId: created.connection.id, userId: user, sealedToken: sealToken(token), scopes: ['notes.read'] });
+  await setConsent(created.connection.id, user, { url: 'https://mcp.example.com/mcp' });
+  await saveAccount({ connectionId: created.connection.id, userId: user, sealedToken: sealToken(token, { userId: user, connectionId: created.connection.id }), scopes: ['notes.read'] });
   const seen = [];
   const runtime = await connectionRuntime({ userId: user, workspace: ws, fetchImpl: fakeServer({ seen }) });
   const result = await runtime.run(runtime.tools[0].id, { query: 'notes' });
   assert.equal(result.ok, true);
   assert.equal(seen.every((call) => call.headers.Authorization === `Bearer ${token}`), true);
   assert.equal(result.text.includes(token), false);
+});
+
+test('a connected call is refused until the user accepts the notice', async () => {
+  clearToolCache();
+  const ws = `ws_consent_${Date.now()}`;
+  const created = await saveConnection(draft({ name: `consent-${Date.now()}` }), { workspace: ws });
+  const user = me();
+  const runtime = await connectionRuntime({ userId: user, workspace: ws, fetchImpl: fakeServer() });
+  const refused = await runtime.run(runtime.tools[0].id, { query: 'notes' });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.reason, 'consent');
+  assert.equal(refused.needsConsent, true);
+  assert.match(refused.notice, /sends your request text to mcp\.example\.com/);
+  assert.equal(refused.name, created.connection.name);
+
+  await setConsent(created.connection.id, user, { url: 'https://mcp.example.com/mcp' });
+  const allowed = await runtime.run(runtime.tools[0].id, { query: 'notes' });
+  assert.equal(allowed.ok, true);
+  assert.match(allowed.text, /note one/);
+});
+
+test('a new server address asks for a new acceptance', async () => {
+  clearToolCache();
+  const ws = `ws_reconsent_${Date.now()}`;
+  const created = await saveConnection(draft({ name: `reconsent-${Date.now()}` }), { workspace: ws });
+  const user = me();
+  await setConsent(created.connection.id, user, { url: 'https://old.example.com/mcp' });
+  const runtime = await connectionRuntime({ userId: user, workspace: ws, fetchImpl: fakeServer() });
+  const refused = await runtime.run(runtime.tools[0].id, { query: 'notes' });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.reason, 'consent');
 });
 
 test('a server that resolves to a private address is never called', async () => {

@@ -61,7 +61,7 @@ export async function DELETE(request) {
   const account = await getAccount(connectionId, owners.user).catch(() => null);
   let revoked = false;
   if (account?.sealedToken) {
-    const token = openToken(account.sealedToken);
+    const token = openToken(account.sealedToken, { userId: owners.user, connectionId });
     if (token) {
       const result = await revokeToken({ connection, token }).catch(() => ({ ok: false }));
       revoked = result.ok === true;

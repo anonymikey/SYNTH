@@ -1,6 +1,6 @@
 import { isAdmin } from '../../../lib/auth';
 import { persistent } from '../../../lib/db';
-import { deleteAccount, deleteConnection, getAccount, listAccounts, listConnectionAudit, listConnections, logConnectionCall, publicConnection, saveConnection, setConnectionKilled } from '../../../lib/connection-store';
+import { clearConsent, deleteAccount, deleteConnection, getAccount, getConnection, listAccounts, listConnectionAudit, listConnections, listConsents, logConnectionCall, publicConnection, saveConnection, setConnectionKilled, setConsent } from '../../../lib/connection-store';
 import { allowConnectionRequest } from '../../../lib/skills-rate';
 import { readSkillsUser, requestOriginOk, skillsCookie, skillOwners } from '../../../lib/skills-identity';
 import { openToken, tokensReady } from '../../../lib/token-vault';
@@ -30,15 +30,17 @@ export async function GET(request) {
     const owners = ownersFor(request);
     const gate = await allowConnectionRequest(owners.user, 'read');
     if (!gate.ok) return tooMany(gate, owners.cookie);
-    const [connections, accounts] = await Promise.all([
+    const [connections, accounts, consents] = await Promise.all([
       listConnections(owners.workspace),
       listAccounts(owners.user),
+      listConsents(owners.user),
     ]);
     const owner = isAdmin();
     return reply({
       ok: true,
       connections: connections.map(publicConnection),
       accounts,
+      consents,
       audit: owner ? await listConnectionAudit(40) : [],
       canManageWorkspace: owner,
       persistent,
@@ -58,7 +60,7 @@ async function disconnect(connectionId, { userId, workspace }) {
   const account = await getAccount(connectionId, userId);
   let revoked = false;
   if (account?.sealedToken) {
-    const token = openToken(account.sealedToken);
+    const token = openToken(account.sealedToken, { userId, connectionId });
     if (token) {
       const result = await revokeToken({ connection, token }).catch(() => ({ ok: false }));
       revoked = result.ok === true;
@@ -95,6 +97,22 @@ export async function POST(request) {
     const result = await disconnect(String(body?.connectionId || ''), { userId: owners.user, workspace: owners.workspace }).catch(() => ({ ok: false, status: 500, error: 'This service could not be disconnected. Try again.' }));
     if (!result.ok) return reply({ ok: false, error: result.error }, result.status || 400, owners.cookie);
     return reply({ ok: true, deleted: result.deleted, revoked: result.revoked }, 200, owners.cookie);
+  }
+
+  // The acceptance belongs to this user: their request text may leave SYNTH for this server.
+  if (action === 'consent') {
+    const gate = await allowConnectionRequest(owners.user, 'write');
+    if (!gate.ok) return tooMany(gate, owners.cookie);
+    const connection = await getConnection(String(body?.connectionId || ''), owners.workspace).catch(() => null);
+    if (!connection) return reply({ ok: false, error: 'That connection was not found.' }, 404, owners.cookie);
+    if (body?.accept !== true) {
+      const withdrawn = await clearConsent(connection.id, owners.user);
+      if (!withdrawn.ok) return reply({ ok: false, error: withdrawn.error }, withdrawn.status || 400, owners.cookie);
+      return reply({ ok: true, consent: null }, 200, owners.cookie);
+    }
+    const accepted = await setConsent(connection.id, owners.user, { url: connection.url });
+    if (!accepted.ok) return reply({ ok: false, error: accepted.error, conflict: Boolean(accepted.conflict) }, accepted.status || 400, owners.cookie);
+    return reply({ ok: true, consent: accepted.consent }, 200, owners.cookie);
   }
 
   // Registry changes belong to the workspace owner only.

@@ -753,6 +753,12 @@ html[data-density="compact"] .m{gap:8px}
 .tcall .tsrc{flex:none;padding:1px 7px;border:1px solid rgba(143,216,255,.22);border-radius:999px;background:rgba(34,211,238,.08);color:#a8e9f7;font-size:11px;line-height:1.55;white-space:nowrap}
 .tcall .tin{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
 .tcall em{font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap}
+.tcall .targs{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9fb4dd;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.tcall.consent{display:block;border-color:rgba(247,196,90,.4);background:rgba(247,196,90,.06)}
+.tcall.consent .tnotice{margin:10px 12px 8px;color:#ffe2a8;font-size:13px;overflow-wrap:anywhere}
+.tcall.consent .tallow{margin:0 12px 12px;padding:6px 12px;border:1px solid rgba(247,196,90,.5);border-radius:9px;background:rgba(247,196,90,.14);color:#ffe2a8;font:inherit;font-size:13px;cursor:pointer}
+.tcall.consent .tallow:disabled{opacity:.6;cursor:default}
+.tcall.consent .tok{margin:0 12px 12px;color:var(--ok);font-size:13px}
 .tico{display:inline-grid;place-items:center;width:16px;flex:none}
 .tcall.done .tico svg{color:var(--ok)}.tcall.error .tico svg{color:var(--danger)}
 .tbody{padding:2px 10px 10px;border-top:1px solid var(--line)}

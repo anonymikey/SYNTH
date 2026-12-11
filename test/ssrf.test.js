@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SsrfError, assertApprovedUrl, checkAddress, isAddress, safeFetch } from '../lib/ssrf.js';
+import { SsrfError, assertApprovedUrl, checkAddress, isAddress, pinnedLookup, resolveTarget, safeFetch } from '../lib/ssrf.js';
 
 const publicLookup = async () => [{ address: '93.184.216.34', family: 4 }];
 
@@ -43,6 +43,100 @@ test('a connection must be https on port 443 and must not carry a sign-in', () =
   assert.throws(() => assertApprovedUrl('https://mcp.example.com:8443/mcp'), /443/);
   assert.throws(() => assertApprovedUrl('https://user:pass@mcp.example.com/mcp'), /user name/);
   assert.throws(() => assertApprovedUrl('not a url'), /not valid/);
+});
+
+test('IPv6 loopback, IPv4-mapped and unique-local forms are refused', () => {
+  const blocked = [
+    ['::1', 'loopback'],
+    ['0:0:0:0:0:0:0:1', 'loopback'],
+    ['::', 'loopback'],
+    ['::ffff:127.0.0.1', 'loopback'],
+    ['::ffff:7f00:1', 'loopback'],
+    ['::ffff:169.254.169.254', 'metadata'],
+    ['fc00::1', 'private'],
+    ['fd12:3456::1', 'private'],
+    ['fdff:ffff::1', 'private'],
+    ['[fd00:ec2::254]', 'metadata'],
+    ['[::ffff:10.0.0.1]', 'private'],
+  ];
+  for (const [address, reason] of blocked) {
+    const check = checkAddress(address);
+    assert.equal(check.ok, false, `${address} must be blocked`);
+    assert.equal(check.reason, reason, `${address} reason`);
+  }
+  assert.equal(checkAddress('2606:2800:220:1::1').ok, true);
+  assert.equal(checkAddress('2a00:1450:4001:80f::200e').ok, true);
+});
+
+test('a decimal, hex or octal IPv4 form cannot slip past the URL parser', async () => {
+  for (const url of ['https://2130706433/mcp', 'https://0x7f000001/mcp', 'https://0177.0.0.1/mcp', 'https://127.1/mcp', 'https://0/mcp']) {
+    await assert.rejects(
+      () => resolveTarget(url),
+      (error) => error instanceof SsrfError && ['loopback', 'this-network', 'address', 'metadata'].includes(error.reason),
+      url,
+    );
+  }
+  // A number without dots is never a host name, even when it is not a valid address.
+  assert.equal(checkAddress('2130706433').ok, false);
+  assert.equal(checkAddress('0x7f000001').ok, false);
+  assert.equal(checkAddress('0.0.0.0').ok, false);
+});
+
+test('the checked address is pinned, so a second DNS answer is never used', async () => {
+  let lookups = 0;
+  const lookup = async () => {
+    lookups += 1;
+    return [{ address: lookups === 1 ? '93.184.216.34' : '10.0.0.7', family: 4 }];
+  };
+  let seenAddress = '';
+  const result = await safeFetch('https://rebind.example.com/mcp', {
+    lookup,
+    send: async ({ address }) => { seenAddress = address; return { status: 200, headers: {}, text: '{"ok":true}' }; },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(seenAddress, '93.184.216.34');
+  assert.equal(result.addresses[0], '93.184.216.34');
+  assert.equal(lookups, 1, 'DNS is asked once for the whole request');
+});
+
+test('the pinned lookup answers with the checked address and never asks DNS', () => {
+  const dns = pinnedLookup('93.184.216.34');
+  dns('evil.example.com', {}, (error, address, family) => {
+    assert.equal(error, null);
+    assert.equal(address, '93.184.216.34');
+    assert.equal(family, 4);
+  });
+  dns('evil.example.com', { all: true }, (error, list) => {
+    assert.equal(error, null);
+    assert.deepEqual(list, [{ address: '93.184.216.34', family: 4 }]);
+  });
+  const v6 = pinnedLookup('2606:2800:220:1::1');
+  v6('evil.example.com', {}, (error, address, family) => {
+    assert.equal(address, '2606:2800:220:1::1');
+    assert.equal(family, 6);
+  });
+});
+
+test('every redirect hop is checked again before it is sent', async () => {
+  const hosts = [];
+  const lookup = async (name) => {
+    hosts.push(name);
+    return [{ address: name === 'third.example.com' ? '169.254.169.254' : '93.184.216.34', family: 4 }];
+  };
+  let sent = 0;
+  await assert.rejects(
+    () => safeFetch('https://first.example.com/mcp', {
+      lookup,
+      send: async ({ url }) => {
+        sent += 1;
+        const next = url.hostname === 'first.example.com' ? 'https://second.example.com/mcp' : 'https://third.example.com/mcp';
+        return { status: 302, headers: { location: next }, text: '' };
+      },
+    }),
+    (error) => error.reason === 'metadata',
+  );
+  assert.equal(sent, 2, 'the third host is refused before it is sent');
+  assert.deepEqual(hosts, ['first.example.com', 'second.example.com', 'third.example.com']);
 });
 
 test('a host that resolves to a private address is refused before any request', async () => {

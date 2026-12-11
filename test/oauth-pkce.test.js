@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { codeChallenge, codeVerifier, exchangeCode, finishAuthorization, oauthState, startAuthorization } from '../lib/oauth-pkce.js';
+import { codeChallenge, codeVerifier, exchangeCode, finishAuthorization, oauthState, revokeToken, startAuthorization } from '../lib/oauth-pkce.js';
 
 const connection = (overrides = {}) => ({
   id: 'cn_oauth1',
@@ -111,6 +111,20 @@ test('a connection without a server secret cannot exchange a code', async () => 
   const result = await exchangeCode({ connection: connection({ clientSecretEnv: 'SYNTH_MISSING_SECRET' }), code: 'c', verifier: 'v', redirectUri: 'https://synth.example.com/cb', fetchImpl: async () => ({ ok: true, status: 200, text: '{}' }) });
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'client');
+});
+
+test('the token and revoke requests use the same SSRF guard as every other server call', async () => {
+  process.env.SYNTH_TEST_CLIENT_SECRET = 'server-secret-value';
+  let sent = 0;
+  const lookup = async () => { sent += 1; return [{ address: '10.0.0.5', family: 4 }]; };
+  const exchanged = await exchangeCode({ connection: connection(), code: 'the-code', verifier: 'v', redirectUri: 'https://synth.example.com/cb', lookup });
+  assert.equal(exchanged.ok, false);
+  assert.equal(exchanged.reason, 'network');
+  assert.equal(exchanged.error.includes('server-secret-value'), false);
+  const revoked = await revokeToken({ connection: connection({ revocationEndpoint: 'https://auth.example.com/revoke' }), token: 'a-token-value-123456', lookup });
+  assert.equal(revoked.ok, false);
+  assert.equal(revoked.reason, 'network');
+  assert.equal(sent, 2, 'each request resolved once, and both were refused');
 });
 
 test('a sign-in endpoint that is not https is refused at the start', async () => {

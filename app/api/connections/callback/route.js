@@ -1,16 +1,10 @@
 import { getConnection, saveAccount } from '../../../../lib/connection-store';
+import { connectionPage, refusalMessage } from '../../../../lib/connection-page';
 import { callbackUri, exchangeCode, finishAuthorization } from '../../../../lib/oauth-pkce';
 import { readSkillsUser, skillOwners } from '../../../../lib/skills-identity';
 import { sealToken, tokensReady } from '../../../../lib/token-vault';
 
 export const dynamic = 'force-dynamic';
-
-const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-
-function page(title, message, status = 200, link = '/app') {
-  const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · SYNTHCODE</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#05070f;color:#e9eeff;font:16px/1.6 system-ui,sans-serif}main{max-width:520px;padding:32px;border:1px solid rgba(130,160,255,.25);border-radius:16px;background:rgba(16,22,46,.7)}h1{font-size:20px;margin:0 0 10px}p{margin:0 0 18px;color:#9eaacb}a{color:#22d3ee}</style></head><body><main><h1>${escape(title)}</h1><p>${escape(message)}</p><a href="${escape(link)}">Return to SYNTHCODE</a></main></body></html>`;
-  return new Response(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
-}
 
 const originOf = (request) => {
   const url = new URL(request.url);
@@ -19,15 +13,17 @@ const originOf = (request) => {
   return `${proto}://${forwarded || request.headers.get('host') || url.host}`;
 };
 
+const page = (title, message, status = 200, link = '/app') => connectionPage({ title, message, status, link });
+
 // The provider sends the browser back here. The state is consumed once, the browser id and the
 // exact return address must match, and the token is sealed before it is stored. No token is
-// written to the page, the URL, or a log.
+// written to the page, the URL, or a log. The provider's own error code is shown as escaped text.
 export async function GET(request) {
   const url = new URL(request.url);
   const state = url.searchParams.get('state') || '';
   const code = url.searchParams.get('code') || '';
   const refused = url.searchParams.get('error') || '';
-  if (refused) return page('Sign-in was cancelled', 'The service did not allow the sign-in. Nothing was connected.', 400);
+  if (refused) return page('Sign-in was cancelled', refusalMessage(refused), 400);
 
   const owners = skillOwners(request);
   if (!readSkillsUser(request)) return page('Sign-in could not be completed', 'This sign-in belongs to another browser. Start again in this browser.', 403);
@@ -44,8 +40,9 @@ export async function GET(request) {
   const exchanged = await exchangeCode({ connection, code, verifier: finished.pending.verifier, redirectUri });
   if (!exchanged.ok) return page('Sign-in could not be completed', exchanged.error, 502);
 
-  const sealedToken = sealToken(exchanged.accessToken);
-  const sealedRefresh = exchanged.refreshToken ? sealToken(exchanged.refreshToken) : '';
+  // The user id and the connection id are bound into the record, so it cannot be moved.
+  const sealedToken = sealToken(exchanged.accessToken, { userId: owners.user, connectionId: connection.id });
+  const sealedRefresh = exchanged.refreshToken ? sealToken(exchanged.refreshToken, { userId: owners.user, connectionId: connection.id }) : '';
   if (!sealedToken) return page('Sign-in could not be completed', 'The sign-in could not be stored securely. Ask the owner to check SYNTH_TOKEN_KEY.', 503);
 
   const saved = await saveAccount({
