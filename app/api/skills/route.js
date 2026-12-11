@@ -38,7 +38,7 @@ export async function GET(request) {
       listSkills('workspace', owners.workspace),
     ]);
     return reply(
-      { ok: true, skills: [...workspace, ...personal], personal, workspace, canManageWorkspace: isAdmin(), persistent },
+      { ok: true, skills: [...workspace, ...personal], personal, workspace, canManageWorkspace: (await isAdmin()), persistent },
       200,
       owners.cookie,
     );
@@ -55,7 +55,7 @@ export async function POST(request) {
   let body;
   try { body = JSON.parse(raw || '{}'); } catch { return reply({ ok: false, error: 'The skill data is not valid JSON.' }, 400); }
   const scope = SKILL_SCOPES.includes(body?.scope) ? body.scope : 'personal';
-  if (scope === 'workspace' && !isAdmin()) {
+  if (scope === 'workspace' && !(await isAdmin())) {
     return reply({ ok: false, error: 'Only the workspace owner can change a workspace skill.' }, 403);
   }
   const owners = ownersFor(request);
@@ -85,7 +85,7 @@ export async function DELETE(request) {
   const id = url.searchParams.get('id') || '';
   const asked = url.searchParams.get('scope') || 'personal';
   const scope = SKILL_SCOPES.includes(asked) ? asked : 'personal';
-  if (scope === 'workspace' && !isAdmin()) {
+  if (scope === 'workspace' && !(await isAdmin())) {
     return reply({ ok: false, error: 'Only the workspace owner can change a workspace skill.' }, 403);
   }
   const owners = ownersFor(request);

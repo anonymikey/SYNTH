@@ -35,7 +35,7 @@ export async function GET(request) {
       listAccounts(owners.user),
       listConsents(owners.user),
     ]);
-    const owner = isAdmin();
+    const owner = (await isAdmin());
     return reply({
       ok: true,
       connections: connections.map(publicConnection),
@@ -116,7 +116,7 @@ export async function POST(request) {
   }
 
   // Registry changes belong to the workspace owner only.
-  if (!isAdmin()) return reply({ ok: false, error: OWNER_ONLY }, 403);
+  if (!(await isAdmin())) return reply({ ok: false, error: OWNER_ONLY }, 403);
   const gate = await allowConnectionRequest(owners.user, 'write');
   if (!gate.ok) return tooMany(gate, owners.cookie);
 
@@ -139,7 +139,7 @@ export async function POST(request) {
 
 export async function DELETE(request) {
   if (!requestOriginOk(request)) return reply({ ok: false, error: CROSS_SITE }, 403);
-  if (!isAdmin()) return reply({ ok: false, error: OWNER_ONLY }, 403);
+  if (!(await isAdmin())) return reply({ ok: false, error: OWNER_ONLY }, 403);
   const owners = ownersFor(request);
   const gate = await allowConnectionRequest(owners.user, 'write');
   if (!gate.ok) return tooMany(gate, owners.cookie);

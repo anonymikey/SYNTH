@@ -76,9 +76,9 @@ test('the admin email route is authenticated before it reads a body or sends any
     const start = adminRoute.indexOf(`export async function ${action}`);
     assert.ok(start > -1, `${action} handler is missing`);
     const body = adminRoute.slice(start, start + 900);
-    assert.match(body, /if \(!isAdmin\(\)\) return Response\.json\(\{ error: 'auth' \}, \{ status: 401 \}\)/);
+    assert.match(body, /if \(!\(await isAdmin\(\)\)\) return Response\.json\(\{ error: 'auth' \}, \{ status: 401 \}\)/);
   }
-  assert.ok(adminRoute.indexOf("if (!isAdmin())", adminRoute.indexOf('export async function POST')) < adminRoute.indexOf('await req.json()'));
+  assert.ok(adminRoute.indexOf('if (!(await isAdmin()))', adminRoute.indexOf('export async function POST')) < adminRoute.indexOf('await req.json()'));
   assert.match(adminRoute, /emailConfigured\(\).*503/s);
   assert.match(adminRoute, /send-update/);
   assert.match(adminRoute, /updateEmail\(update, \{ token: person\.token \}\)/);

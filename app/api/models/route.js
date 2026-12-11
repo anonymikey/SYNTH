@@ -5,6 +5,6 @@ export const dynamic = 'force-dynamic';
 
 // Admin only: the model lineup is never exposed to visitors.
 export async function GET() {
-  if (!isAdmin()) return Response.json({ error: 'auth' }, { status: 401 });
+  if (!(await isAdmin())) return Response.json({ error: 'auth' }, { status: 401 });
   return Response.json({ models: await rankedModels() });
 }

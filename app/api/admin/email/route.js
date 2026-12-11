@@ -24,7 +24,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 export async function GET() {
-  if (!isAdmin()) return Response.json({ error: 'auth' }, { status: 401 });
+  if (!(await isAdmin())) return Response.json({ error: 'auth' }, { status: 401 });
   const subscribers = await listSubscribers();
   return Response.json({
     configured: emailConfigured(),
@@ -42,7 +42,7 @@ export async function GET() {
 }
 
 export async function POST(req) {
-  if (!isAdmin()) return Response.json({ error: 'auth' }, { status: 401 });
+  if (!(await isAdmin())) return Response.json({ error: 'auth' }, { status: 401 });
   if (!emailConfigured()) return Response.json({ error: 'Add RESEND_API_KEY and RESEND_FROM before sending email.' }, { status: 503 });
   const body = await req.json().catch(() => ({}));
   const action = body.action;

@@ -15,12 +15,12 @@ test('the design-systems API guards writes, checks versions and reports weak sto
   assert.match(route, /429/);
   assert.match(route, /'Retry-After'/);
   assert.equal((route.match(/OWNER_ONLY/g) || []).length, 3, 'the constant and both guards');
-  assert.match(route, /if \(scope === 'workspace' && !isAdmin\(\)\)/);
+  assert.match(route, /if \(scope === 'workspace' && !\(await isAdmin\(\)\)\)/);
   assert.match(route, /baseVersion: Number\.isInteger\(body\?\.baseVersion\)/);
   assert.match(route, /result\.status \|\| 400/);
   assert.match(route, /if \(body\?\.setDefault === true\)/);
   assert.match(route, /persistent/);
-  assert.match(route, /canManageWorkspace: isAdmin\(\)/);
+  assert.match(route, /canManageWorkspace: \(await isAdmin\(\)\)/);
 });
 
 test('the store keeps one field per system, a version check, unique names, a cap and one default', () => {

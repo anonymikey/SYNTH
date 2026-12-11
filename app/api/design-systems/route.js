@@ -46,7 +46,7 @@ export async function GET(request) {
         personal: personal.find((item) => item.isDefault)?.id || '',
         workspace: workspace.find((item) => item.isDefault)?.id || '',
       },
-      canManageWorkspace: isAdmin(),
+      canManageWorkspace: (await isAdmin()),
       persistent,
     }, 200, owners.cookie);
   } catch {
@@ -62,7 +62,7 @@ export async function POST(request) {
   let body;
   try { body = JSON.parse(raw || '{}'); } catch { return reply({ ok: false, error: 'The design system data is not valid JSON.' }, 400); }
   const scope = body?.scope === 'workspace' ? 'workspace' : 'personal';
-  if (scope === 'workspace' && !isAdmin()) return reply({ ok: false, error: OWNER_ONLY }, 403);
+  if (scope === 'workspace' && !(await isAdmin())) return reply({ ok: false, error: OWNER_ONLY }, 403);
   const owners = ownersFor(request);
   const gate = await allowDesignRequest(owners.user, 'write');
   if (!gate.ok) return tooMany(gate, owners.cookie);
@@ -92,7 +92,7 @@ export async function DELETE(request) {
   const url = new URL(request.url);
   const id = url.searchParams.get('id') || '';
   const scope = url.searchParams.get('scope') === 'workspace' ? 'workspace' : 'personal';
-  if (scope === 'workspace' && !isAdmin()) return reply({ ok: false, error: OWNER_ONLY }, 403);
+  if (scope === 'workspace' && !(await isAdmin())) return reply({ ok: false, error: OWNER_ONLY }, 403);
   const owners = ownersFor(request);
   const gate = await allowDesignRequest(owners.user, 'write');
   if (!gate.ok) return tooMany(gate, owners.cookie);

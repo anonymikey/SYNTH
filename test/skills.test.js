@@ -190,7 +190,7 @@ test('the skills UI lists, creates, edits, imports, exports, toggles and preview
 
 test('the skills API keeps instructions on the server and lets only the owner write a workspace skill', () => {
   assert.match(route, /export const dynamic = 'force-dynamic';/);
-  assert.match(route, /if \(scope === 'workspace' && !isAdmin\(\)\)/);
+  assert.match(route, /if \(scope === 'workspace' && !\(await isAdmin\(\)\)\)/);
   assert.equal((route.match(/Only the workspace owner can change a workspace skill\./g) || []).length, 2, 'both the write and the delete are guarded');
   assert.match(route, /Set-Cookie/);
   assert.match(route, /const MAX_BODY = 60000;/);
