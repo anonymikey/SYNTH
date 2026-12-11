@@ -753,6 +753,12 @@ html[data-density="compact"] .m{gap:8px}
 .tcall .tsrc{flex:none;padding:1px 7px;border:1px solid rgba(143,216,255,.22);border-radius:999px;background:rgba(34,211,238,.08);color:#a8e9f7;font-size:11px;line-height:1.55;white-space:nowrap}
 .tcall .tin{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
 .tcall em{font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap}
+.tcall .targs{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9fb4dd;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.tcall.consent{display:block;border-color:rgba(247,196,90,.4);background:rgba(247,196,90,.06)}
+.tcall.consent .tnotice{margin:10px 12px 8px;color:#ffe2a8;font-size:13px;overflow-wrap:anywhere}
+.tcall.consent .tallow{margin:0 12px 12px;padding:6px 12px;border:1px solid rgba(247,196,90,.5);border-radius:9px;background:rgba(247,196,90,.14);color:#ffe2a8;font:inherit;font-size:13px;cursor:pointer}
+.tcall.consent .tallow:disabled{opacity:.6;cursor:default}
+.tcall.consent .tok{margin:0 12px 12px;color:var(--ok);font-size:13px}
 .tico{display:inline-grid;place-items:center;width:16px;flex:none}
 .tcall.done .tico svg{color:var(--ok)}.tcall.error .tico svg{color:var(--danger)}
 .tbody{padding:2px 10px 10px;border-top:1px solid var(--line)}
@@ -1957,6 +1963,94 @@ html[data-theme="light"] .preview-problem button{border-color:rgba(180,83,9,.4);
 @media (max-width:640px){.preview-notices{top:8px;left:8px;right:8px}.preview-problem-actions{flex:1 1 100%}}
 /* The one line that says which stack was chosen and why. It is a <p> inside .lastreq, so it must undo that clamp. */
 .lastreq p.lr-stack{display:block;margin:-2px 0 9px;padding:0;overflow:visible;-webkit-line-clamp:unset;-webkit-box-orient:initial;white-space:normal;color:var(--muted);font:400 11px/1.45 var(--font-body),system-ui,sans-serif;letter-spacing:0;text-transform:none}
+/* The line that says which skill answered. It is a <p> inside .lastreq, so it must undo that clamp. */
+.lastreq p.lr-skill{display:block;margin:0 0 9px;padding:0;overflow:visible;-webkit-line-clamp:unset;-webkit-box-orient:initial;white-space:normal;color:var(--accent-text,#8beaff);font:500 11px/1.45 var(--font-body),system-ui,sans-serif;letter-spacing:0;text-transform:none}
+/* Skills settings */
+/* A wider panel than the language settings, because skills are written in a long text box. */
+.skills-panel{width:min(660px,calc(100vw - 24px));max-width:min(660px,calc(100vw - 24px))}
+.skills-content{display:grid;gap:10px;align-content:start}
+.skills-toolbar{display:flex;flex-wrap:wrap;gap:8px}
+.skills-toolbar>button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:10px;background:transparent;color:var(--ink);font-size:12px}
+.skills-list{display:grid;gap:8px;margin:0;padding:0;list-style:none;max-height:min(50vh,440px);overflow:auto}
+.skills-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025)}
+.skills-row-copy{display:grid;gap:3px;min-width:0}
+.skills-row-copy b{color:var(--ink);font:650 12.5px/1.3 var(--head);overflow-wrap:anywhere}
+.skills-row-copy span{color:var(--muted);font-size:11.5px;line-height:1.45;overflow-wrap:anywhere}
+.skills-row-copy small{color:var(--muted);font-size:10px;letter-spacing:.02em;opacity:.85}
+.skills-row-actions{display:flex;gap:4px}
+.skills-enable{display:flex;align-items:center;padding-top:3px}
+.skills-editor{display:grid;gap:8px}
+.skills-editor label{display:grid;gap:4px;color:var(--muted);font-size:11.5px}
+.skills-editor input:not([type=checkbox]),.skills-editor textarea,.skills-editor select{width:100%;padding:8px 10px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);color:var(--ink);font:400 12.5px/1.5 var(--font-body),system-ui,sans-serif}
+.skills-editor textarea{min-height:150px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.skills-hint{color:var(--muted);font-size:10.5px;line-height:1.45}
+.skills-editor-meta{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+.skills-editor-meta>label{min-width:190px}
+.skills-check{display:flex!important;align-items:center;gap:6px;color:var(--ink);font-size:12px}
+.skills-preview{max-height:min(32vh,280px);overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.skills-preview .md{font-size:12.5px;line-height:1.6}
+.skills-editor-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.skills-editor-actions>button{min-height:36px;padding:0 14px;border:1px solid var(--line2);border-radius:10px;background:transparent;color:var(--ink);font-size:12px}
+.skills-alert{margin:0;padding:8px 10px;border:1px solid rgba(248,113,113,.4);border-radius:10px;background:rgba(248,113,113,.12);color:var(--danger);font-size:12px}
+.skills-warning{margin:0;padding:8px 10px;border:1px solid rgba(251,191,36,.45);border-radius:10px;background:rgba(251,191,36,.12);color:var(--ink);font-size:12px;line-height:1.45}
+.skills-row-copy small.skills-review{color:#fbbf24;opacity:1}
+.skills-hint.skills-review{color:#fbbf24;opacity:1}
+.skills-note{margin:0;color:var(--ok);font-size:11.5px}
+.skills-empty{margin:0;color:var(--muted);font-size:12px}
+.skills-open{min-height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:10px;background:transparent;color:var(--ink);font-size:12px}
+@media (max-width:640px){.skills-row{grid-template-columns:auto minmax(0,1fr)}.skills-row-actions{grid-column:2;justify-content:flex-start}.skills-panel{width:100%;max-width:100%}}
+.designs-panel{width:min(760px,calc(100vw - 24px));max-width:min(760px,calc(100vw - 24px))}
+.designs-content{display:grid;gap:12px}
+.designs-project{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025)}
+.designs-project label{color:var(--muted);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.designs-project select{min-height:36px;padding:0 10px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);color:var(--ink);font-size:12.5px}
+.designs-optin{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:12px}
+.designs-editor{display:grid;gap:12px}
+.designs-editor-top{display:grid;gap:8px}
+.designs-editor fieldset{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.designs-editor legend{padding:0 6px;color:var(--muted);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase}
+.designs-editor label{display:grid;gap:4px;color:var(--muted);font-size:11px}
+.designs-editor input,.designs-editor select{min-height:32px;padding:0 8px;border:1px solid var(--line2);border-radius:8px;background:var(--panel2);color:var(--ink);font-size:12px}
+.designs-color-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.designs-color-column{display:grid;gap:5px}
+.designs-color-column b{color:var(--ink);font-size:11.5px}
+.designs-color-row{display:grid;grid-template-columns:64px 34px minmax(0,1fr);align-items:center;gap:6px}
+.designs-color-row span{color:var(--muted);font-size:11px}
+.designs-color-row input[type=color]{width:34px;min-height:28px;padding:0;border:1px solid var(--line2);border-radius:7px;background:transparent}
+.designs-scale-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.designs-rules{display:grid;gap:6px}
+.designs-preview-wrap,.designs-contrast{display:grid;gap:6px}
+.designs-preview-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.designs-preview-head b{color:var(--ink);font-size:12px}
+.designs-preview-head small{color:var(--muted);font-size:10.5px}
+.designs-preview{width:100%;height:320px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.designs-contrast-list{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.designs-contrast-list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-size:11.5px;color:var(--muted)}
+.designs-contrast-list li b{color:var(--ink);font-variant-numeric:tabular-nums}
+.designs-contrast-list li.fail{border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.08)}
+.designs-contrast-list li button{min-height:26px;padding:0 8px;border:1px solid var(--line2);border-radius:7px;background:transparent;color:var(--ink);font-size:11px}
+.designs-ok{color:var(--ok)!important;opacity:1!important}
+.designs-bad{color:#f87171!important;opacity:1!important}
+@media (max-width:640px){.designs-panel{width:100%;max-width:100%}.designs-color-grid{grid-template-columns:1fr}}
+.connections-panel{width:min(720px,calc(100vw - 24px));max-width:min(720px,calc(100vw - 24px))}
+.conn-state{width:9px;height:9px;margin-top:5px;border-radius:50%;background:var(--muted);opacity:.5}
+.conn-state.ready{background:var(--ok);opacity:1}
+.conn-state.idle{background:#fbbf24;opacity:1}
+.conn-url{color:var(--muted);font-size:10.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.conn-ready{color:var(--ok)!important;opacity:1!important}
+.conn-fail{color:var(--danger)!important;opacity:1!important}
+.conn-btn{min-height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:9px;background:transparent;color:var(--ink);font-size:11.5px}
+.conn-btn:disabled{opacity:.5}
+.conn-audit{display:grid;gap:6px;padding-top:6px;border-top:1px solid var(--line)}
+.conn-audit>b{color:var(--ink);font-size:11.5px}
+.conn-audit ul{display:grid;gap:4px;margin:0;padding:0;list-style:none;max-height:min(32vh,280px);overflow:auto}
+.conn-audit li{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.7fr) minmax(0,1.3fr) auto minmax(0,.8fr);align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:10.5px}
+.conn-audit li span{overflow-wrap:anywhere}
+@media (max-width:640px){.connections-panel{width:100%;max-width:100%}.conn-audit li{grid-template-columns:1fr 1fr;row-gap:2px}}
+/* The / skill picker above the composer */
+.slash-skills{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 0 6px;color:var(--muted);font-size:10.5px}
+.slash-skill{min-height:30px;max-width:100%;padding:4px 9px;overflow:hidden;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.035);color:var(--ink);font:500 10.5px/1.2 var(--font-body),system-ui,sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.slash-skill:hover{border-color:rgba(34,211,238,.34);background:rgba(34,211,238,.08)}
 /* Local run steps for a source-only project. */
 .source-run-guide{display:grid;width:100%;max-width:100%;gap:4px;margin:10px 0 0;padding:9px 11px;border:1px solid rgba(130,160,255,.15);border-radius:10px;background:rgba(255,255,255,.03);text-align:left}
 .source-run-guide>b{color:var(--ink);font:650 10.5px/1.3 var(--head);letter-spacing:.02em}

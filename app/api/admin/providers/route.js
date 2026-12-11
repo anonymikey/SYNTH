@@ -9,7 +9,7 @@ export const revalidate = 0;
 const NO_CACHE = { 'Cache-Control': 'private, no-store, max-age=0', Pragma: 'no-cache' };
 
 export async function GET() {
-  if (!isAdmin()) return Response.json({ error: 'unauthorized' }, { status: 401, headers: NO_CACHE });
+  if (!(await isAdmin())) return Response.json({ error: 'unauthorized' }, { status: 401, headers: NO_CACHE });
   try {
     const entries = await listJSON('spark', 500, { timeoutMs: 750, throwOnError: true });
     const refreshedAt = Date.now();

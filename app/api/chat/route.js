@@ -4,6 +4,9 @@ import { classify } from '../../../lib/core';
 import { route } from '../../../lib/spark';
 import { agentResponse } from '../../../lib/agent';
 import { availableTools, toolsPrompt } from '../../../lib/tools';
+import { connectionRuntime } from '../../../lib/connection-runtime';
+import { connectionsPrompt } from '../../../lib/connections';
+import { skillOwners } from '../../../lib/skills-identity';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
@@ -46,13 +49,30 @@ export async function POST(req) {
   let tools = [];
   try { if (retry !== true && toolsAllowed !== false) tools = await availableTools(); } catch {}
   if (tools.length) sys += toolsPrompt(tools, m);
+  // Connected services: the browser id decides which accounts exist, never the request body.
+  let external = null;
+  try {
+    if (retry !== true && toolsAllowed !== false) {
+      const owners = skillOwners(req);
+      const runtime = await connectionRuntime({ userId: owners.user, workspace: owners.workspace });
+      if (runtime.tools.length) {
+        tools = [...tools, ...runtime.tools];
+        sys += connectionsPrompt(runtime.tools);
+        external = {
+          ids: new Set(runtime.tools.map((tool) => tool.id)),
+          byId: new Map(runtime.tools.map((tool) => [tool.id, tool])),
+          run: runtime.run,
+        };
+      }
+    }
+  } catch { external = null; }
   const payload = [...(sys ? [{ role: 'system', content: sys.slice(0, 60000) }] : []), ...msgs];
 
   const lastUser = [...msgs].reverse().find((x) => x.role === 'user');
   const task = classify(textOf(lastUser?.content), { mode: m, hasImg, edit });
 
   const r = tools.length
-    ? await agentResponse({ mode: m, task, hasImg, payload, tools, userText: textOf(lastUser?.content) })
+    ? await agentResponse({ mode: m, task, hasImg, payload, tools, userText: textOf(lastUser?.content), external })
     : await route({ mode: m, task, hasImg, payload, retry: retry === true });
   // The agent's existing SSE stream carries tool events intact, including bounded website-source metadata.
   // Sources stay in active response state and are not included in the separate activity-history text.
