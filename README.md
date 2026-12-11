@@ -123,6 +123,16 @@ The chat composer also detects plain-language image requests (for example “dra
 
 Note: FreeLLMAPI describes itself as a personal-experimentation tool, and free tiers have their own terms and rate limits. Review them before serving the public through it. OpenRouter stays available as the fallback.
 
+## Preview smoke test
+
+Run the connection-phase checks against a deployed preview. The script never calls a model and it never stores a secret.
+
+```
+node test/preview-smoke.mjs https://your-preview.example [owner-password]
+```
+
+It prints PASS or FAIL for each check and exits non-zero if any check fails. The owner password is optional. Without it, the admin-only checks cannot run and they report FAIL. Keep the password in memory only; do not put it in a file.
+
 ## Troubleshooting
 - **"Missing Authentication header" or 401:** the API key is empty, mistyped or rejected. SYNTH now trims spaces and quotes, but check that the variable is named exactly `AI_API_KEY`, is enabled for **Production**, and that you **redeployed** after adding it. `/admin` shows an "AI key" status.
 - **Storage "Missing" in /admin:** connect Upstash Redis (Vercel, Storage tab) and redeploy.

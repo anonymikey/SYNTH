@@ -7,7 +7,7 @@ const admin = readFileSync(new URL('../components/Admin.js', import.meta.url), '
 const styles = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
 
 test('provider-health snapshot is admin-only, uncached and based on shared real task diagnostics', () => {
-  assert.ok(route.indexOf('if (!isAdmin())') < route.indexOf("listJSON('spark', 500"));
+  assert.ok(route.indexOf('if (!(await isAdmin()))') < route.indexOf("listJSON('spark', 500"));
   assert.match(route, /listJSON\('spark', 500, \{ timeoutMs: 750, throwOnError: true \}\)/);
   assert.match(route, /dynamic\s*=\s*'force-dynamic'/);
   assert.match(route, /no-store/);

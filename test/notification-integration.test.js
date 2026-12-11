@@ -54,7 +54,7 @@ test('native task notifications are hidden-tab, permission-gated and content-saf
 test('Learning Studio sound defaults require admin auth and persistent storage', () => {
   const route = read('../app/api/admin/notification-sounds/route.js');
   const defaults = read('../app/api/notifications/defaults/route.js');
-  assert.ok(route.indexOf("if (!isAdmin())") < route.indexOf('await request.json()'));
+  assert.ok(route.indexOf('if (!(await isAdmin()))') < route.indexOf('await request.json()'));
   assert.match(route, /if \(!persistent\).*503/s);
   assert.match(route, /NOTIFICATION_SOUND_IDS/);
   assert.match(defaults, /normalizeNotificationSoundDefaults/);
