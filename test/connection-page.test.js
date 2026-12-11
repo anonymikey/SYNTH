@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { connectionPage, escapeHtml, refusalMessage, safeLink } from '../lib/connection-page.js';
 
 test('a script payload in the provider error is escaped as text', async () => {
@@ -11,6 +12,17 @@ test('a script payload in the provider error is escaped as text', async () => {
   assert.equal(response.status, 400);
   assert.match(response.headers.get('content-security-policy'), /default-src 'none'/);
   assert.equal(response.headers.get('cache-control'), 'no-store');
+  // The return address never leaves the site through a referrer, and a sniffed type cannot run.
+  assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+});
+
+test('the callback route never writes the query string to a log', async () => {
+  const route = await readFile(new URL('../app/api/connections/callback/route.js', import.meta.url), 'utf8');
+  assert.equal(/console\s*\./.test(route), false, 'the callback route must not log');
+  assert.equal(/log\s*\(/.test(route), false, 'the callback route must not call a logger');
+  // The signed-in token or the one-time state must never be put in a log or a redirect.
+  assert.equal(/console\.\w+\([^)]*(?:url|code|state|token)/i.test(route), false);
 });
 
 test('an attribute break-out in the message cannot start a new tag or a new attribute', async () => {

@@ -49,7 +49,7 @@ test('IPv6 loopback, IPv4-mapped and unique-local forms are refused', () => {
   const blocked = [
     ['::1', 'loopback'],
     ['0:0:0:0:0:0:0:1', 'loopback'],
-    ['::', 'loopback'],
+    ['::', 'unspecified'],
     ['::ffff:127.0.0.1', 'loopback'],
     ['::ffff:7f00:1', 'loopback'],
     ['::ffff:169.254.169.254', 'metadata'],
@@ -66,6 +66,56 @@ test('IPv6 loopback, IPv4-mapped and unique-local forms are refused', () => {
   }
   assert.equal(checkAddress('2606:2800:220:1::1').ok, true);
   assert.equal(checkAddress('2a00:1450:4001:80f::200e').ok, true);
+});
+
+test('the shared, benchmark, reserved and multicast ranges are blocked at their edges', () => {
+  const blocked = [
+    ['100.64.0.0', 'shared'],
+    ['100.64.0.1', 'shared'],
+    ['100.127.255.255', 'shared'],
+    ['198.18.0.0', 'benchmark'],
+    ['198.18.0.1', 'benchmark'],
+    ['198.19.255.255', 'benchmark'],
+    ['192.0.0.0', 'reserved'],
+    ['192.0.0.8', 'reserved'],
+    ['192.0.0.255', 'reserved'],
+    ['224.0.0.0', 'multicast'],
+    ['224.0.0.1', 'multicast'],
+    ['239.255.255.255', 'multicast'],
+  ];
+  for (const [address, reason] of blocked) {
+    const check = checkAddress(address);
+    assert.equal(check.ok, false, `${address} must be blocked`);
+    assert.equal(check.reason, reason, `${address} reason`);
+  }
+  // The addresses just outside each range stay usable.
+  for (const address of ['100.63.255.255', '100.128.0.1', '198.17.255.255', '198.20.0.0', '192.0.1.1', '223.255.255.255']) {
+    assert.equal(checkAddress(address).ok, true, `${address} boundary`);
+  }
+});
+
+test('the unspecified, NAT64 and 6to4 IPv6 ranges are blocked', () => {
+  const blocked = [
+    ['::', 'unspecified'],
+    ['0:0:0:0:0:0:0:0', 'unspecified'],
+    ['64:ff9b::', 'translator'],
+    ['64:ff9b::7f00:1', 'translator'],
+    ['64:ff9b::a00:1', 'translator'],
+    ['64:ff9b:1::1', 'translator'],
+    ['2002::', 'six-to-four'],
+    ['2002:7f00:1::', 'six-to-four'],
+    ['2002:c0a8:101::1', 'six-to-four'],
+  ];
+  for (const [address, reason] of blocked) {
+    const check = checkAddress(address);
+    assert.equal(check.ok, false, `${address} must be blocked`);
+    assert.equal(check.reason, reason, `${address} reason`);
+  }
+  // A 6to4 address is refused before any request is sent.
+  return assert.rejects(
+    () => safeFetch('https://[2002:7f00:1::]/mcp', { send: async () => ({ status: 200, text: '{}' }) }),
+    (error) => error instanceof SsrfError && error.reason === 'six-to-four',
+  );
 });
 
 test('a decimal, hex or octal IPv4 form cannot slip past the URL parser', async () => {
