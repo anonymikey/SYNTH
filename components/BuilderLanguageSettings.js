@@ -35,6 +35,8 @@ export default function BuilderLanguageSettings({
   preferenceReady = true,
   projectStarted = false,
   currentLanguage = 'auto',
+  skillCount = 0,
+  onOpenSkills,
 }) {
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
@@ -120,6 +122,14 @@ export default function BuilderLanguageSettings({
             <p>{projectStarted
               ? 'Changing the preference here will not change this project. Use New after choosing a preference to start a project in another mode.'
               : 'Your selection is saved in this browser and used when a new project starts.'}</p>
+          </section>
+
+          <section className="builder-language-section builder-skills-section" aria-labelledby="builder-skills-heading">
+            <label id="builder-skills-heading">Skills</label>
+            <p>{skillCount > 0
+              ? `${skillCount} enabled skill${skillCount === 1 ? '' : 's'}. SYNTHCODE adds one only when a request matches it, or when you type /name. Skills are instructions; nothing in them runs.`
+              : 'Add written instructions that SYNTHCODE can use when a request matches. Skills are instructions only; nothing in them runs.'}</p>
+            <button type="button" className="skills-open" onClick={() => onOpenSkills?.()} disabled={busy}>Manage skills</button>
           </section>
 
           <p className="builder-settings-boundary">Python, Rust, Go, C++ and Node.js backend projects are source exports only. SYNTHCODE does not compile, test, run, host, or deploy them.</p>

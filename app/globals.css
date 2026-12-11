@@ -1957,6 +1957,46 @@ html[data-theme="light"] .preview-problem button{border-color:rgba(180,83,9,.4);
 @media (max-width:640px){.preview-notices{top:8px;left:8px;right:8px}.preview-problem-actions{flex:1 1 100%}}
 /* The one line that says which stack was chosen and why. It is a <p> inside .lastreq, so it must undo that clamp. */
 .lastreq p.lr-stack{display:block;margin:-2px 0 9px;padding:0;overflow:visible;-webkit-line-clamp:unset;-webkit-box-orient:initial;white-space:normal;color:var(--muted);font:400 11px/1.45 var(--font-body),system-ui,sans-serif;letter-spacing:0;text-transform:none}
+/* The line that says which skill answered. It is a <p> inside .lastreq, so it must undo that clamp. */
+.lastreq p.lr-skill{display:block;margin:0 0 9px;padding:0;overflow:visible;-webkit-line-clamp:unset;-webkit-box-orient:initial;white-space:normal;color:var(--accent-text,#8beaff);font:500 11px/1.45 var(--font-body),system-ui,sans-serif;letter-spacing:0;text-transform:none}
+/* Skills settings */
+/* A wider panel than the language settings, because skills are written in a long text box. */
+.skills-panel{width:min(660px,calc(100vw - 24px));max-width:min(660px,calc(100vw - 24px))}
+.skills-content{display:grid;gap:10px;align-content:start}
+.skills-toolbar{display:flex;flex-wrap:wrap;gap:8px}
+.skills-toolbar>button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:10px;background:transparent;color:var(--ink);font-size:12px}
+.skills-list{display:grid;gap:8px;margin:0;padding:0;list-style:none;max-height:min(50vh,440px);overflow:auto}
+.skills-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025)}
+.skills-row-copy{display:grid;gap:3px;min-width:0}
+.skills-row-copy b{color:var(--ink);font:650 12.5px/1.3 var(--head);overflow-wrap:anywhere}
+.skills-row-copy span{color:var(--muted);font-size:11.5px;line-height:1.45;overflow-wrap:anywhere}
+.skills-row-copy small{color:var(--muted);font-size:10px;letter-spacing:.02em;opacity:.85}
+.skills-row-actions{display:flex;gap:4px}
+.skills-enable{display:flex;align-items:center;padding-top:3px}
+.skills-editor{display:grid;gap:8px}
+.skills-editor label{display:grid;gap:4px;color:var(--muted);font-size:11.5px}
+.skills-editor input:not([type=checkbox]),.skills-editor textarea,.skills-editor select{width:100%;padding:8px 10px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);color:var(--ink);font:400 12.5px/1.5 var(--font-body),system-ui,sans-serif}
+.skills-editor textarea{min-height:150px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.skills-hint{color:var(--muted);font-size:10.5px;line-height:1.45}
+.skills-editor-meta{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+.skills-editor-meta>label{min-width:190px}
+.skills-check{display:flex!important;align-items:center;gap:6px;color:var(--ink);font-size:12px}
+.skills-preview{max-height:min(32vh,280px);overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.skills-preview .md{font-size:12.5px;line-height:1.6}
+.skills-editor-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.skills-editor-actions>button{min-height:36px;padding:0 14px;border:1px solid var(--line2);border-radius:10px;background:transparent;color:var(--ink);font-size:12px}
+.skills-alert{margin:0;padding:8px 10px;border:1px solid rgba(248,113,113,.4);border-radius:10px;background:rgba(248,113,113,.12);color:var(--danger);font-size:12px}
+.skills-warning{margin:0;padding:8px 10px;border:1px solid rgba(251,191,36,.45);border-radius:10px;background:rgba(251,191,36,.12);color:var(--ink);font-size:12px;line-height:1.45}
+.skills-row-copy small.skills-review{color:#fbbf24;opacity:1}
+.skills-hint.skills-review{color:#fbbf24;opacity:1}
+.skills-note{margin:0;color:var(--ok);font-size:11.5px}
+.skills-empty{margin:0;color:var(--muted);font-size:12px}
+.skills-open{min-height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:10px;background:transparent;color:var(--ink);font-size:12px}
+@media (max-width:640px){.skills-row{grid-template-columns:auto minmax(0,1fr)}.skills-row-actions{grid-column:2;justify-content:flex-start}.skills-panel{width:100%;max-width:100%}}
+/* The / skill picker above the composer */
+.slash-skills{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 0 6px;color:var(--muted);font-size:10.5px}
+.slash-skill{min-height:30px;max-width:100%;padding:4px 9px;overflow:hidden;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.035);color:var(--ink);font:500 10.5px/1.2 var(--font-body),system-ui,sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.slash-skill:hover{border-color:rgba(34,211,238,.34);background:rgba(34,211,238,.08)}
 /* Local run steps for a source-only project. */
 .source-run-guide{display:grid;width:100%;max-width:100%;gap:4px;margin:10px 0 0;padding:9px 11px;border:1px solid rgba(130,160,255,.15);border-radius:10px;background:rgba(255,255,255,.03);text-align:left}
 .source-run-guide>b{color:var(--ink);font:650 10.5px/1.3 var(--head);letter-spacing:.02em}

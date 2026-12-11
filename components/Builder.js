@@ -8,6 +8,7 @@ import { parseFiles, mergeFiles, mergeRepairReply, entryOf, bundle, filesForProm
 import { SOURCE_ONLY_NOTICE, autoProjectPrompt, autoProjectRetry, inferProjectMode, isSourceOnlyLanguage, languageLabel, languageStatus, normalizeLanguagePreference, resolveProjectMode, sourceProjectEntry, sourceProjectIssue, sourceProjectPrompt, sourceProjectRetry, sourceRunGuide, stripProjectModeMarker, withWebProjectVisualGuidance } from '../lib/project-languages';
 import { SOURCE_ONLY_LABEL, describeChoice, resolveStack, sourceOnlySummary } from '../lib/stack';
 import { safeNextStepChips } from '../lib/next-steps';
+import { planSkillUse, skillIndexPrompt, skillUseLine } from '../lib/skills';
 import { compileTypeScript } from '../lib/typescript-client';
 import { useAttach, Thumbs, AttachButton } from './Attach';
 import VoiceInput from './VoiceInput';
@@ -20,6 +21,7 @@ import NotificationSetupBanner from './NotificationSetupBanner';
 import Workflow from './Workflow';
 import FileExplorer from './FileExplorer';
 import BuilderLanguageSettings, { LanguageSettingsButton } from './BuilderLanguageSettings';
+import SkillsSettings from './SkillsSettings';
 import GitHubImportDialog from './GitHubImportDialog';
 import GitHubPullRequestDialog from './GitHubPullRequestDialog';
 import BuilderApprovalDialog from './BuilderApprovalDialog';
@@ -156,6 +158,10 @@ export default function Builder({ seed, onOpenMenu, banner }) {
   const [languagePreference, setLanguagePreference] = useState('auto');
   const [preferenceReady, setPreferenceReady] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [skillsOpen, setSkillsOpen] = useState(false);
+  const [skills, setSkills] = useState([]);
+  const [skillsAdmin, setSkillsAdmin] = useState(false);
+  const [skillsPersistent, setSkillsPersistent] = useState(true);
   const [compileState, setCompileState] = useState(null);
   const [history, setHistory] = useState([]);   // { text, n, status: building | done | needs_input | needs_review | stopped | failed, changed: [{ path, kind }] }
   const [files, setFileState] = useState({});   // the project: { 'index.html': '...', 'css/theme.css': '...' }
@@ -232,6 +238,18 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     if (!preferenceReady) return;
     try { window.localStorage.setItem(LANGUAGE_PREFERENCE_KEY, languagePreference); } catch {}
   }, [languagePreference, preferenceReady]);
+  // Skills live on the server. This browser only learns which ones it may use.
+  async function loadSkills() {
+    try {
+      const response = await fetch('/api/skills', { cache: 'no-store' });
+      const data = await response.json();
+      if (!data || !data.ok || !Array.isArray(data.skills)) return;
+      setSkills(data.skills);
+      setSkillsAdmin(Boolean(data.canManageWorkspace));
+      if (typeof data.persistent === 'boolean') setSkillsPersistent(data.persistent);
+    } catch {}
+  }
+  useEffect(() => { void loadSkills(); }, []);
   useEffect(() => {
     if (!githubPreviewConsentOpen) return undefined;
     const previousFocus = document.activeElement;
@@ -275,6 +293,13 @@ export default function Builder({ seed, onOpenMenu, banner }) {
   }, [githubRepository, files]);
   const previewAllowed = !githubRepository || githubPreviewApproved;
   const runGuide = useMemo(() => sourceRunGuide(files, language), [files, language]);
+  // Typing / in the message box lists the enabled skills that match.
+  const slashSkills = useMemo(() => {
+    const value = String(prompt || '').trim();
+    if (!value.startsWith('/') || /\s/.test(value)) return [];
+    const query = value.slice(1).toLowerCase();
+    return skills.filter((skill) => skill && skill.enabled !== false && String(skill.name).startsWith(query)).slice(0, 5);
+  }, [prompt, skills]);
 
   function requestPreview() {
     if (githubRepository && !githubPreviewApproved && !sourceOnly && html) { setGitHubPreviewConsentOpen(true); return; }
@@ -498,14 +523,18 @@ export default function Builder({ seed, onOpenMenu, banner }) {
       ? resolveStack({ current: 'auto', preference: languagePreference, request: text })
       : { stack: requestedLanguage, reason: '', source: 'explicit', kept: true };
     let projectLanguage = stackChoice.stack;
+    // Skills: a /name command picks one, otherwise the saved descriptions decide the match.
+    const skillPlan = planSkillUse({ skills, request: text });
+    const requestText = skillPlan.request || text;
+    const skillLine = skillUseLine(skillPlan.used);
     const makeLog = (mode = '') => {
       const tag = requestedLanguage === 'auto' ? `[auto${mode ? `:${mode}` : ''}] ` : requestedLanguage !== 'web' ? `[${requestedLanguage}] ` : '';
       return tag + (text || 'image only') + (imgs.length ? ` [${imgs.length} image]` : '');
     };
     let logged = makeLog();
     const previousQuestion = history.at(-1)?.status === 'needs_input' ? String(history.at(-1)?.reply || '').replace(/```[\s\S]*?```/g, '').trim().slice(0, 1200) : '';
-    const userText = previousQuestion ? `Previous SYNTHCODE question:\n${previousQuestion}\n\nUser's answer and current request:\n${text}`
-      : isExplanationRequest(text) ? `Explain or review the supplied project in response to this request. Do not change files unless the user explicitly asks for an edit.\n\n${text}` : text;
+    const userText = previousQuestion ? `Previous SYNTHCODE question:\n${previousQuestion}\n\nUser's answer and current request:\n${requestText}`
+      : isExplanationRequest(requestText) ? `Explain or review the supplied project in response to this request. Do not change files unless the user explicitly asks for an edit.\n\n${requestText}` : requestText;
     const recentContext = history.slice(-4).map((entry) => {
       const priorReply = String(entry.reply || '').replace(/```[\s\S]*?```/g, '').trim().slice(0, 420);
       return `User request: ${String(entry.text || '').slice(0, 280)}${priorReply ? `\nSYNTHCODE summary: ${priorReply}` : ''}`;
@@ -533,8 +562,12 @@ export default function Builder({ seed, onOpenMenu, banner }) {
     const stackHint = requestedLanguage === 'auto' && stackChoice.source === 'auto'
       ? `\n\nSYNTH's own choice for this request: ${stackChoice.stack}. Reason: ${stackChoice.reason}. Use it unless the files you edit clearly need another format.`
       : '';
+    // The model gets the skill names and descriptions, and the full text only for the chosen skill.
+    const skillText = [skillIndexPrompt(skills), skillPlan.prompt].filter(Boolean).join('\n\n');
+    const skillBlock = skillText ? `\n\n${skillText}` : '';
     const system = withWebProjectVisualGuidance(baseSystem, { existingRepository: isGitHubProject })
       + stackHint
+      + skillBlock
       + (hasFiles ? `\n\nCurrent files:\n${filesForPrompt(files, selected)}` : '')
       + (recentContext ? `\n\nRecent project conversation for continuity (bounded and secondary to the current request):\n${recentContext}` : '')
       + COLLABORATION_GUIDANCE
@@ -565,7 +598,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
         finishNotification(needsInput ? 'needs_review' : 'completed');
         const id = await track({ mode: 'build', prompt: logged, reply: cleanReply, model: 'auto', tid, conversationId, excludeFromLearning: toolsRef.current.some((tool) => tool.excludeFromLearning === true) });
         setHistory((current) => current.map((entry) => entry.clientId === runKey
-          ? { ...entry, status, reply: cleanReply, id, changed: [], tools: toolsRef.current, responseOnly: !needsInput }
+          ? { ...entry, status, reply: cleanReply, id, changed: [], tools: toolsRef.current, responseOnly: !needsInput, ...(skillLine ? { skillLine } : {}) }
           : entry));
         if (latestBuild.current === runKey) setLastBuildImages(imgs);
         return;
@@ -680,7 +713,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
       }
       finishNotification('completed');
       const id = await track({ mode: 'build', prompt: logged, reply: `[files ${finalParsed.files.map((f) => f.path).join(', ')}] ` + (finalParsed.files[0]?.content || '').slice(0, 250), model: 'auto', tid, conversationId, excludeFromLearning: toolsRef.current.some((tool) => tool.excludeFromLearning === true), ...(options.regeneratedFrom ? { regeneratedFrom: options.regeneratedFrom } : {}) });
-      setHistory((current) => current.map((entry) => entry.clientId === runKey ? { ...entry, reply: finalReply, changed: allChanged, id, fb: 0, feedback: null, ...(previewFix ? { previewFix } : {}), ...(stackLine ? { stackLine } : {}), ...(options.regeneratedFrom ? { regeneratedFrom: options.regeneratedFrom } : {}) } : entry));
+      setHistory((current) => current.map((entry) => entry.clientId === runKey ? { ...entry, reply: finalReply, changed: allChanged, id, fb: 0, feedback: null, ...(previewFix ? { previewFix } : {}), ...(stackLine ? { stackLine } : {}), ...(skillLine ? { skillLine } : {}), ...(options.regeneratedFrom ? { regeneratedFrom: options.regeneratedFrom } : {}) } : entry));
       if (latestBuild.current === runKey) setLastBuildImages(imgs);
     } catch (e) {
       if (skip.current) { finishNotification('stopped'); setBusy(false); return; } // "New" was pressed while building
@@ -881,7 +914,8 @@ export default function Builder({ seed, onOpenMenu, banner }) {
       <section className={'bw template-home builder-welcome' + (leaving ? ' leaving' : '')} aria-label="SYNTHCODE welcome" {...a.dropProps}>
         <BuilderTopbar projectName={projectName} busy={busy} preference={languagePreference} onOpenMenu={onOpenMenu} onOpenSettings={() => setSettingsOpen(true)} />
         {banner && <div className="builder-capability">{banner}</div>}
-        <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} />
+        <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} />
+        <SkillsSettings open={skillsOpen} onClose={() => setSkillsOpen(false)} skills={skills} canManageWorkspace={skillsAdmin} persistent={skillsPersistent} onReload={loadSkills} />
         <GitHubImportDialog open={githubImportOpen} existingFiles={files} onClose={() => setGitHubImportOpen(false)} onImport={importGitHubProject} />
         <BuilderApprovalDialog request={criticalRequest} onCancelRequest={cancelCriticalRequest} onProceed={proceedCriticalRequest} />
         <div className="bw-scroll bw-home-scroll">
@@ -903,6 +937,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
                 <AnimatedTextarea ref={wbox} value={prompt} rows={1} placeholder="Describe the app or page you want, or paste a screenshot" typingTexts={BUILDER_WELCOME_PROMPTS} aria-label="Describe what to build"
                   onChange={(e) => setPrompt(e.target.value)} onPaste={a.onPaste}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); build(); } }} />
+                {slashSkills.length > 0 && <div className="slash-skills" role="group" aria-label="Skills for this request"><span>Use a skill</span>{slashSkills.map((skill) => <button key={skill.id || skill.name} type="button" className="slash-skill" onClick={() => setPrompt(`/${skill.name} `)}>/{skill.name}</button>)}</div>}
                 <div className="compose-toolbar builder-toolbar">
                   <div className="toolbar-cluster">
                     <AttachButton a={a} />
@@ -977,7 +1012,8 @@ export default function Builder({ seed, onOpenMenu, banner }) {
 
   return (
     <section ref={buildRoot} className={'build' + (entering ? ' enter' : '') + (resizing ? ' is-resizing' : '')} data-pane={pane} data-mobile-tab={mobileTab} style={{ '--assistant-width': assistantCollapsed ? '58px' : `${assistantWidth}px` }} {...a.dropProps}>
-      <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} />
+      <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} />
+        <SkillsSettings open={skillsOpen} onClose={() => setSkillsOpen(false)} skills={skills} canManageWorkspace={skillsAdmin} persistent={skillsPersistent} onReload={loadSkills} />
       <GitHubImportDialog open={githubImportOpen} existingFiles={files} onClose={() => setGitHubImportOpen(false)} onImport={importGitHubProject} />
       <GitHubPullRequestDialog open={githubPullRequestOpen} repository={githubRepository} changes={githubChanges} onClose={() => setGitHubPullRequestOpen(false)} onCreated={(pullRequest) => setGitHubRepository((current) => current ? { ...current, submittedPullRequest: pullRequest } : current)} />
       <BuilderApprovalDialog request={criticalRequest} review={criticalReview} onCancelRequest={cancelCriticalRequest} onProceed={proceedCriticalRequest} onDiscard={discardCriticalReview} onApply={applyCriticalReview} />
@@ -1015,6 +1051,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
                 <small>Last request</small>
                 <p>{last.text}{last.n > 0 && ` (+${last.n} image${last.n > 1 ? 's' : ''})`}</p>
                 {last.stackLine && <p className="lr-stack">{last.stackLine}</p>}
+                {last.skillLine && <p className="lr-skill">{last.skillLine}</p>}
                 <ToolRuns tools={last.status === 'building' ? tools : last.tools} compact />
                 <SourcesDisclosure sources={sourcesFromTools(last.status === 'building' ? tools : last.tools)} />
                 {last.changed && last.changed.length > 0 && (
@@ -1073,6 +1110,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
             placeholder={busy ? 'Type your next request. It runs when this build finishes.' : last?.status === 'needs_input' ? 'Answer SYNTHCODE’s question to continue' : hasFiles ? 'Ask for a change' : 'Describe what to build'}
             onChange={(e) => setPrompt(e.target.value)} onPaste={a.onPaste}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); build(); } }} />
+          {slashSkills.length > 0 && <div className="slash-skills" role="group" aria-label="Skills for this request"><span>Use a skill</span>{slashSkills.map((skill) => <button key={skill.id || skill.name} type="button" className="slash-skill" onClick={() => setPrompt(`/${skill.name} `)}>/{skill.name}</button>)}</div>}
           <div className="compose-toolbar builder-toolbar">
             <div className="toolbar-cluster">
               <AttachButton a={a} />
