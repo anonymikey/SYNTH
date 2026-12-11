@@ -32,7 +32,9 @@ test('a connection needs a public https server, a clear name and a tool allow-li
   assert.deepEqual(ok.connection.allowedTools, ['notes.list', 'notes.search']);
 
   assert.equal(normalizeConnection(draft({ url: 'http://mcp.example.com/mcp' })).ok, false);
-  assert.equal(normalizeConnection(draft({ url: 'https://169.254.169.254/mcp' })).ok, true, 'the address check happens on a call, not on save');
+  assert.equal(normalizeConnection(draft({ url: 'https://169.254.169.254/mcp' })).ok, false, 'a metadata address is refused on save');
+  assert.equal(normalizeConnection(draft({ url: 'https://10.0.0.5/mcp' })).ok, false, 'a private address is refused on save');
+  assert.equal(normalizeConnection(draft({ url: 'https://[::1]/mcp' })).ok, false, 'a loopback address is refused on save');
   assert.equal(normalizeConnection(draft({ name: 'x' })).ok, false);
   assert.equal(normalizeConnection(draft({ allowedTools: ['ok tool'] })).ok, false);
 });
