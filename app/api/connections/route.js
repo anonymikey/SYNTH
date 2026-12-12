@@ -2,6 +2,8 @@ import { isAdmin } from '../../../lib/auth';
 import { maintenanceApiBlock } from '../../../lib/maintenance.js';
 import { persistent } from '../../../lib/db';
 import { clearConsent, deleteAccount, deleteConnection, getAccount, getConnection, listAccounts, listConnectionAudit, listConnections, listConsents, logConnectionCall, publicConnection, saveConnection, setConnectionKilled, setConsent } from '../../../lib/connection-store';
+import { isReadTool } from '../../../lib/connections';
+import { listMcpTools } from '../../../lib/mcp-client';
 import { allowConnectionRequest } from '../../../lib/skills-rate';
 import { readSkillsUser, requestOriginOk, skillsCookie, skillOwners } from '../../../lib/skills-identity';
 import { openToken, tokensReady } from '../../../lib/token-vault';
@@ -118,6 +120,29 @@ export async function POST(request) {
     const accepted = await setConsent(connection.id, owners.user, { url: connection.url });
     if (!accepted.ok) return reply({ ok: false, error: accepted.error, conflict: Boolean(accepted.conflict) }, accepted.status || 400, owners.cookie);
     return reply({ ok: true, consent: accepted.consent }, 200, owners.cookie);
+  }
+
+  // Reads the server's own tool list so the owner can allow the read-only names.
+  if (action === 'tools') {
+    const gate = await allowConnectionRequest(owners.user, 'read');
+    if (!gate.ok) return tooMany(gate, owners.cookie);
+    const connection = await getConnection(String(body?.connectionId || ''), owners.workspace).catch(() => null);
+    if (!connection) return reply({ ok: false, error: 'That connection was not found.' }, 404, owners.cookie);
+    if (connection.killed === true || connection.enabled === false) return reply({ ok: false, error: 'This connection is turned off.' }, 403, owners.cookie);
+    let accessToken = '';
+    if (connection.auth === 'oauth') {
+      if (!tokensReady()) return reply({ ok: false, error: 'The server has no token key, so a sign-in cannot be stored. Ask the owner to set SYNTH_TOKEN_KEY.' }, 503, owners.cookie);
+      const account = await getAccount(connection.id, owners.user).catch(() => null);
+      accessToken = account ? openToken(account.sealedToken, { userId: owners.user, connectionId: connection.id }) : null;
+      if (!accessToken) return reply({ ok: false, error: 'Connect this service first, then load its tools.' }, 400, owners.cookie);
+    }
+    const listed = await listMcpTools({ connection, accessToken, ignoreAllowList: true, timeoutMs: 6000 }).catch(() => ({ ok: false }));
+    if (!listed.ok) return reply({ ok: false, error: 'This server did not share its tool list. Try again later.' }, 502, owners.cookie);
+    const readTools = listed.tools
+      .filter((tool) => isReadTool(tool.name))
+      .slice(0, 25)
+      .map((tool) => ({ name: tool.name, description: tool.description }));
+    return reply({ ok: true, tools: listed.tools.map((tool) => tool.name), readTools }, 200, owners.cookie);
   }
 
   // Registry changes belong to the workspace owner only.
