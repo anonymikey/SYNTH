@@ -173,3 +173,15 @@
 - [x] Report image-provider timeouts as HTTP 504 and sanitize credential-like text in saved diagnostics and logs. Keep provider health derived from configuration and real routed outcomes; do not send probes or test prompts.
 - [x] Make the existing Learning Studio easier to manage without removing features or replacing its design: sticky section shortcuts, one panel open at a time, Training Progress first, run control and result feedback together, collapsible long tables, and independently scrollable lesson/focus lists; honor small screens and reduced-motion settings.
 - [ ] Complete a live provider-backed Learning Studio run and verify its actual production persistence. This remains open until real configured provider credentials, shared storage, and at least three safe interactions are available in a controlled environment; a mocked provider/Redis test is not real training.
+
+## Plugins (coming next)
+
+- [x] Define the plugin manifest format and validation (`lib/plugin-manifest.js`).
+- [x] Add plugin storage (install, uninstall, enable/disable) on top of `lib/db.js`.
+- [x] Merge plugin MCP tools, skills, commands and hooks into the request runtime.
+- [x] Add Settings → Plugins tab with install (JSON) and list view.
+- [ ] Add SSRF-safe manifest/zip fetch and zip extraction.
+- [ ] Add command palette support for `/plugin:command`.
+- [ ] Add fixed-action hooks (addContext, requireConfirmation, log, block).
+- [ ] Add admin view of installed plugins.
+- [ ] Publish a Dev Updates article and capability banner when shipped.

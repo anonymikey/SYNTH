@@ -23,6 +23,7 @@ import Workflow from './Workflow';
 import FileExplorer from './FileExplorer';
 import BuilderLanguageSettings, { LanguageSettingsButton } from './BuilderLanguageSettings';
 import SkillsSettings from './SkillsSettings';
+import PluginsSettings from './PluginsSettings';
 import DesignSystemsSettings from './DesignSystemsSettings';
 import ConnectionsSettings from './ConnectionsSettings';
 import GitHubImportDialog from './GitHubImportDialog';
@@ -165,6 +166,11 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
   const [skills, setSkills] = useState([]);
   const [skillsAdmin, setSkillsAdmin] = useState(false);
   const [skillsPersistent, setSkillsPersistent] = useState(true);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [plugins, setPlugins] = useState([]);
+  const [pluginsAdmin, setPluginsAdmin] = useState(false);
+  const [pluginsPersistent, setPluginsPersistent] = useState(true);
+  const [pluginsLoading, setPluginsLoading] = useState(false);
   const [designsOpen, setDesignsOpen] = useState(false);
   const [designs, setDesigns] = useState([]);
   const [designsAdmin, setDesignsAdmin] = useState(false);
@@ -268,6 +274,19 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
     } catch {}
   }
   useEffect(() => { void loadSkills(); }, []);
+  async function loadPlugins() {
+    setPluginsLoading(true);
+    try {
+      const response = await fetch('/api/plugins', { cache: 'no-store' });
+      const data = await response.json();
+      if (!data || !data.ok || !Array.isArray(data.plugins)) return;
+      setPlugins(data.plugins);
+      setPluginsAdmin(Boolean(data.canManageWorkspace));
+      if (typeof data.persistent === 'boolean') setPluginsPersistent(data.persistent);
+    } catch {}
+    finally { setPluginsLoading(false); }
+  }
+  useEffect(() => { void loadPlugins(); }, []);
   // Design systems also live on the server. The project keeps only the chosen id.
   async function loadDesignSystems() {
     try {
@@ -509,6 +528,7 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
     const onOpen = (event) => {
       const panel = event.detail?.panel;
       if (panel === 'skills') setSkillsOpen(true);
+      else if (panel === 'plugins') setPluginsOpen(true);
       else if (panel === 'designs') setDesignsOpen(true);
       else if (panel === 'connections') setConnectionsOpen(true);
       else if (panel === 'language') setSettingsOpen(true);
@@ -1032,8 +1052,9 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
       <section className={'bw template-home builder-welcome' + (leaving ? ' leaving' : '')} aria-label="SYNTHCODE welcome" {...a.dropProps}>
         <BuilderTopbar projectName={projectName} busy={busy} preference={languagePreference} onOpenMenu={onOpenMenu} onOpenSettings={() => setSettingsOpen(true)} />
         {banner && <div className="builder-capability">{banner}</div>}
-        <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} designCount={designs.length} onOpenDesignSystems={() => { setSettingsOpen(false); setDesignsOpen(true); }} connectionCount={usableConnectionCount} onOpenConnections={() => { setSettingsOpen(false); setConnectionsOpen(true); }} />
+        <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} designCount={designs.length} onOpenDesignSystems={() => { setSettingsOpen(false); setDesignsOpen(true); }} connectionCount={usableConnectionCount} onOpenConnections={() => { setSettingsOpen(false); setConnectionsOpen(true); }} pluginCount={plugins.filter((plugin) => plugin.enabled !== false).length} onOpenPlugins={() => { setSettingsOpen(false); setPluginsOpen(true); }} />
         <SkillsSettings open={skillsOpen} onClose={() => setSkillsOpen(false)} skills={skills} canManageWorkspace={skillsAdmin} persistent={skillsPersistent} onReload={loadSkills} />
+        <PluginsSettings open={pluginsOpen} onClose={() => setPluginsOpen(false)} plugins={plugins} canManageWorkspace={pluginsAdmin} persistent={pluginsPersistent} loading={pluginsLoading} onReload={loadPlugins} />
         <DesignSystemsSettings open={designsOpen} onClose={() => setDesignsOpen(false)} systems={designs} canManageWorkspace={designsAdmin} persistent={designsPersistent} onReload={loadDesignSystems} projectChoice={designChoice} onChooseProject={setDesignChoice} githubProject={Boolean(githubRepository)} githubOptIn={designGitHubOptIn} onToggleGitHubOptIn={setDesignGitHubOptIn} />
         <ConnectionsSettings open={connectionsOpen} onClose={() => setConnectionsOpen(false)} connections={connections} accounts={connectionAccounts} audit={connectionAudit} consents={connectionConsents} canManageWorkspace={connectionsAdmin} tokensReady={connectionTokensReady} persistent={connectionsPersistent} loading={connectionsLoading} onReload={loadConnections} />
         <GitHubImportDialog open={githubImportOpen} existingFiles={files} onClose={() => setGitHubImportOpen(false)} onImport={importGitHubProject} />
@@ -1132,8 +1153,9 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
 
   return (
     <section ref={buildRoot} className={'build' + (entering ? ' enter' : '') + (resizing ? ' is-resizing' : '')} data-pane={pane} data-mobile-tab={mobileTab} style={{ '--assistant-width': assistantCollapsed ? '58px' : `${assistantWidth}px` }} {...a.dropProps}>
-      <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} designCount={designs.length} onOpenDesignSystems={() => { setSettingsOpen(false); setDesignsOpen(true); }} connectionCount={usableConnectionCount} onOpenConnections={() => { setSettingsOpen(false); setConnectionsOpen(true); }} />
+      <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} designCount={designs.length} onOpenDesignSystems={() => { setSettingsOpen(false); setDesignsOpen(true); }} connectionCount={usableConnectionCount} onOpenConnections={() => { setSettingsOpen(false); setConnectionsOpen(true); }} pluginCount={plugins.filter((plugin) => plugin.enabled !== false).length} onOpenPlugins={() => { setSettingsOpen(false); setPluginsOpen(true); }} />
         <SkillsSettings open={skillsOpen} onClose={() => setSkillsOpen(false)} skills={skills} canManageWorkspace={skillsAdmin} persistent={skillsPersistent} onReload={loadSkills} />
+        <PluginsSettings open={pluginsOpen} onClose={() => setPluginsOpen(false)} plugins={plugins} canManageWorkspace={pluginsAdmin} persistent={pluginsPersistent} loading={pluginsLoading} onReload={loadPlugins} />
         <DesignSystemsSettings open={designsOpen} onClose={() => setDesignsOpen(false)} systems={designs} canManageWorkspace={designsAdmin} persistent={designsPersistent} onReload={loadDesignSystems} projectChoice={designChoice} onChooseProject={setDesignChoice} githubProject={Boolean(githubRepository)} githubOptIn={designGitHubOptIn} onToggleGitHubOptIn={setDesignGitHubOptIn} />
         <ConnectionsSettings open={connectionsOpen} onClose={() => setConnectionsOpen(false)} connections={connections} accounts={connectionAccounts} audit={connectionAudit} consents={connectionConsents} canManageWorkspace={connectionsAdmin} tokensReady={connectionTokensReady} persistent={connectionsPersistent} loading={connectionsLoading} onReload={loadConnections} />
       <GitHubImportDialog open={githubImportOpen} existingFiles={files} onClose={() => setGitHubImportOpen(false)} onImport={importGitHubProject} />

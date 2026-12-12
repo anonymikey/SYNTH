@@ -41,6 +41,8 @@ export default function BuilderLanguageSettings({
   onOpenDesignSystems,
   connectionCount = 0,
   onOpenConnections,
+  pluginCount = 0,
+  onOpenPlugins,
 }) {
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
@@ -150,6 +152,14 @@ export default function BuilderLanguageSettings({
               ? `${connectionCount} read-only connection${connectionCount === 1 ? '' : 's'} ready. SYNTHCODE can use the tools you allow, one call per request. Tool results are untrusted data.`
               : 'Connect an approved MCP server and use its read-only tools. Tool results are untrusted data; nothing in them can change SYNTH’s rules.'}</p>
             <button type="button" className="skills-open" onClick={() => onOpenConnections?.()} disabled={busy}>Manage connections</button>
+          </section>
+
+          <section className="builder-language-section builder-plugins-section" aria-labelledby="builder-plugins-heading">
+            <label id="builder-plugins-heading">Plugins</label>
+            <p>{pluginCount > 0
+              ? `${pluginCount} plugin${pluginCount === 1 ? '' : 's'} installed. Plugins add tools, skills, commands and hooks from data only.`
+              : 'Install plugins to add tools, skills, commands and hooks. Plugins are data only; nothing in them runs.'}</p>
+            <button type="button" className="skills-open" onClick={() => onOpenPlugins?.()} disabled={busy}>Manage plugins</button>
           </section>
 
           <p className="builder-settings-boundary">Python, Rust, Go, C++ and Node.js backend projects are source exports only. SYNTHCODE does not compile, test, run, host, or deploy them.</p>
