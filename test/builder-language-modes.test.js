@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const builder = readFileSync(new URL('../components/Builder.js', import.meta.url), 'utf8');
 const settings = readFileSync(new URL('../components/BuilderLanguageSettings.js', import.meta.url), 'utf8');
 const banner = readFileSync(new URL('../components/CapabilityBanner.js', import.meta.url), 'utf8');
+const releaseBanner = readFileSync(new URL('../lib/release-banner.js', import.meta.url), 'utf8');
 const updates = readFileSync(new URL('../app/dev-updates/data.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
 const explorer = readFileSync(new URL('../components/FileExplorer.js', import.meta.url), 'utf8');
@@ -137,9 +138,11 @@ test('SYNTHCODE asks before sensitive work, reviews unexpected sensitive paths a
 });
 
 test('one combined multi-language release banner is shown after the previous version was dismissed', () => {
-  assert.match(banner, /synth-capabilities-banner-v2/);
-  assert.match(banner, /Python, Rust, Go, C\+\+ and Node\.js backend/);
-  assert.match(banner, /dev-updates\/synthcode-multilanguage-projects/);
+  assert.match(banner, /BANNER_STORAGE_KEY/);
+  assert.match(releaseBanner, /BANNER_STORAGE_KEY = 'synth-capabilities-banner-v2'/);
+  assert.match(releaseBanner, /LEGACY_DISMISSED_RELEASE = 'synthcode-multilanguage-projects'/);
+  assert.match(releaseBanner, /Python, Rust, Go, C\+\+ and Node\.js backend/);
+  assert.match(releaseBanner, /dev-updates\/synthcode-multilanguage-projects/);
   assert.match(updates, /slug: 'synthcode-multilanguage-projects'/);
   assert.match(updates, /does not install dependencies, compile, test, run, host, or deploy/);
 });

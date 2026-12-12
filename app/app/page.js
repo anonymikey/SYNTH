@@ -28,10 +28,22 @@ export default function Home() {
   // Landing prompt hand-off: /app?tab=build&q=...
   useEffect(() => {
     const p = new URLSearchParams(location.search);
-    const t = p.get('tab'), q = p.get('q') || '';
+    const t = p.get('tab'), q = p.get('q') || '', panel = p.get('panel');
     if (t === 'build' || t === 'chat') setTab(t);
     if (q) setSeed({ tab: t === 'chat' ? 'chat' : 'build', q });
+    // A release banner link can ask SYNTHCODE to open one of its panels.
+    if (panel) {
+      setTab('build');
+      setTimeout(() => window.dispatchEvent(new CustomEvent('synth:open-panel', { detail: { panel } })), 0);
+    }
     if (location.search) history.replaceState(null, '', '/app');
+  }, []);
+
+  // A banner or another surface can ask for a SYNTHCODE panel while the workspace is open.
+  useEffect(() => {
+    const onOpen = (event) => { if (event.detail?.panel) setTab('build'); };
+    window.addEventListener('synth:open-panel', onOpen);
+    return () => window.removeEventListener('synth:open-panel', onOpen);
   }, []);
 
   useEffect(() => { try { setPinned(localStorage.getItem(PIN_KEY) === '1'); } catch {} }, []);
