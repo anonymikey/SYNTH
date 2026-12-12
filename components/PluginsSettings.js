@@ -2,13 +2,19 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Close, Plus, Trash } from '../lib/icons';
+import { Close, Plus, Puzzle, Trash } from '../lib/icons';
 
 export default function PluginsSettings({ open, onClose, plugins = [], canManageWorkspace = false, persistent = true, loading = false, onReload }) {
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const frame = window.requestAnimationFrame(() => dialogRef.current?.querySelector('button:not(:disabled)')?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
   const [problem, setProblem] = useState('');
   const [note, setNote] = useState('');
   const [installText, setInstallText] = useState('');
@@ -91,12 +97,12 @@ export default function PluginsSettings({ open, onClose, plugins = [], canManage
 
   return createPortal(
     <div className="builder-settings-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose?.(); }}>
-      <aside ref={dialogRef} className="builder-settings-panel" role="dialog" aria-modal="true" aria-labelledby="plugins-title">
+      <aside id="synthcode-plugins" ref={dialogRef} className="builder-settings-panel" role="dialog" aria-modal="true" aria-labelledby="plugins-title" aria-describedby="plugins-description">
         <header className="builder-settings-head">
           <div>
-            <span className="builder-settings-kicker">SYNTH</span>
+            <span className="builder-settings-kicker">SYNTHCODE</span>
             <h2 id="plugins-title">Plugins</h2>
-            <p>Plugins add tools, skills, commands and hooks from data only. No plugin code runs on SYNTH.</p>
+            <p id="plugins-description">Plugins add tools, skills, commands and hooks from data only. No plugin code runs on SYNTH.</p>
           </div>
           <button type="button" className="iconbtn sm" onClick={onClose} aria-label="Close plugins"><Close width="17" height="17" /></button>
         </header>
@@ -123,7 +129,7 @@ export default function PluginsSettings({ open, onClose, plugins = [], canManage
           )}
 
           {loading && !plugins.length && <p className="skills-empty" role="status">Loading plugins…</p>}
-          {!loading && !plugins.length && <p className="skills-empty">No plugins installed yet.</p>}
+          {!loading && !plugins.length && <p className="skills-empty">No plugins installed yet. Install one from JSON to add tools, skills, commands and hooks.</p>}
 
           <ul className="skills-list">
             {plugins.map((plugin) => (
@@ -132,9 +138,9 @@ export default function PluginsSettings({ open, onClose, plugins = [], canManage
                   <input type="checkbox" checked={plugin.enabled !== false} disabled={busy} onChange={() => { void toggle(plugin); }} aria-label={`${plugin.enabled === false ? 'Enable' : 'Disable'} ${plugin.name}`} />
                 </label>
                 <div className="skills-row-copy">
-                  <b>{plugin.displayName || plugin.name}</b>
-                  <span>{plugin.description}</span>
-                  <small>{plugin.scope === 'workspace' ? 'Workspace' : 'Personal'} · v{plugin.pluginVersion || plugin.version}{plugin.enabled === false ? ' · off' : ''}</small>
+                  <b><Puzzle width="14" height="14" /> {plugin.displayName || plugin.name}</b>
+                  <span>{plugin.description || 'No description.'}</span>
+                  <small>{plugin.scope === 'workspace' ? 'Workspace' : 'Personal'} · v{plugin.pluginVersion || plugin.version}{plugin.enabled === false ? ' · off' : ''}{Array.isArray(plugin.configKeys) && plugin.configKeys.length ? ` · ${plugin.configKeys.length} config value${plugin.configKeys.length === 1 ? '' : 's'}` : ''}</small>
                 </div>
                 <div className="skills-row-actions">
                   <button type="button" className="iconbtn sm" onClick={() => { void remove(plugin); }} disabled={busy} aria-label={`Uninstall ${plugin.name}`} title="Uninstall"><Trash width="16" height="16" /></button>

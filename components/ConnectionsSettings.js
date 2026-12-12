@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Arrow, Check, Chevron, Close, Edit, Chat, Open, Plus, Search, Trash } from '../lib/icons';
+import { Arrow, Check, Chevron, Close, Edit, Chat, Open, Plus, Plug, Search, Trash } from '../lib/icons';
 import { CONNECTOR_CATEGORIES, connectorDraft, connectorForConnection, connectorsFor, findConnector } from '../lib/connector-catalog';
 import { CONNECTOR_ICONS } from '../lib/connector-icons';
 
@@ -45,6 +45,8 @@ function LogoTile({ icon, size = 40 }) {
         <svg viewBox="0 0 24 24" width={Math.round(size * 0.58)} height={Math.round(size * 0.58)} aria-hidden="true" focusable="false">
           <path d={mark.d} fill={mark.hex} />
         </svg>
+      ) : icon === '__custom' ? (
+        <Plug width={Math.round(size * 0.58)} height={Math.round(size * 0.58)} />
       ) : (
         <Plus width={Math.round(size * 0.5)} height={Math.round(size * 0.5)} />
       )}
