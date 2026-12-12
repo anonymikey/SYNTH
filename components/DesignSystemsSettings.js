@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Close, Download, Edit, Plus, Trash } from '../lib/icons';
+import { Close, Download, Edit, Plus, Star, Trash } from '../lib/icons';
 import {
   APPROVED_FONTS,
   COMPONENT_KEYS,
@@ -403,7 +403,7 @@ export default function DesignSystemsSettings({
                         <button type="button" className="iconbtn sm" onClick={() => { setEditing({ ...blankSystem(), ...system }); setProblem(''); setNote(''); }} aria-label={`Edit ${system.name}`} title="Edit"><Edit width="16" height="16" /></button>
                         <button type="button" className="iconbtn sm" onClick={() => { setEditing({ ...blankSystem(), ...system, id: '', name: `${system.name}-copy`, version: 1 }); setProblem(''); setNote(''); }} aria-label={`Duplicate ${system.name}`} title="Duplicate"><Plus width="16" height="16" /></button>
                         <button type="button" className="iconbtn sm" onClick={() => exportSystem(system)} aria-label={`Export ${system.name} as JSON`} title="Export JSON"><Download width="16" height="16" /></button>
-                        <button type="button" className="iconbtn sm" onClick={() => { void makeDefault(system); }} disabled={busy || !report.pass || system.isDefault} aria-label={`Set ${system.name} as default`} title={report.pass ? 'Set as default' : 'Fix the contrast before you set this as default'}>★</button>
+                        <button type="button" className="iconbtn sm" onClick={() => { void makeDefault(system); }} disabled={busy || !report.pass || system.isDefault} aria-label={`Set ${system.name} as default`} title={report.pass ? 'Set as default' : 'Fix the contrast before you set this as default'}><Star width="16" height="16" /></button>
                         <button type="button" className="iconbtn sm" onClick={() => { void remove(system); }} disabled={busy} aria-label={`Delete ${system.name}`} title="Delete"><Trash width="16" height="16" /></button>
                       </div>
                     </li>

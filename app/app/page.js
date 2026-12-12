@@ -2,14 +2,14 @@
 import { useEffect, useRef, useState } from 'react';
 import Chat from '../../components/Chat';
 import Builder from '../../components/Builder';
-import { Chat as ChatIcon, Build as BuildIcon, Pin, Menu, Close, Panel } from '../../lib/icons';
-import Personalization from '../../components/Personalization';
+import { Menu, Panel, Search } from '../../lib/icons';
+import WorkspaceSidebar from '../../components/WorkspaceSidebar';
+import WorkspaceSearch from '../../components/WorkspaceSearch';
 import CapabilityBanner from '../../components/CapabilityBanner';
 import MaintenanceBanner from '../../components/MaintenanceBanner';
 import NotificationManager from '../../components/NotificationManager';
 import WorkspaceBackground from '../../components/WorkspaceBackground';
 
-const TABS = [['chat', 'SYNTH ASSISTANT', ChatIcon], ['build', 'SYNTHCODE', BuildIcon]];
 const PIN_KEY = 'synth-sidebar-pinned';
 
 export default function Home() {
@@ -19,6 +19,9 @@ export default function Home() {
   const [peek, setPeek] = useState(false);       // desktop: sidebar visible (hover or button)
   const [manual, setManual] = useState(false);   // desktop: opened with the top-bar button, stays until closed
   const [drawer, setDrawer] = useState(false);   // mobile: slide-in menu
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [chatReset, setChatReset] = useState(0);
+  const [projectReset, setProjectReset] = useState(0);
   const [backgroundEffect, setBackgroundEffect] = useState(null);
   const timer = useRef(null);
 
@@ -33,7 +36,10 @@ export default function Home() {
 
   useEffect(() => { try { setPinned(localStorage.getItem(PIN_KEY) === '1'); } catch {} }, []);
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') { setDrawer(false); setManual(false); setPeek(false); } };
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearchOpen((open) => !open); return; }
+      if (e.key === 'Escape') { setSearchOpen(false); setDrawer(false); setManual(false); setPeek(false); }
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
@@ -59,7 +65,30 @@ export default function Home() {
     else { setPeek(true); setManual(true); }
   };
   const choose = (k) => { setTab(k); setDrawer(false); };
-  const title = TABS.find((t) => t[0] === tab)[1];
+  const title = tab === 'build' ? 'SYNTHCODE' : 'SYNTH ASSISTANT';
+
+  // Sidebar actions. Panels live inside SYNTHCODE, so the sidebar asks it to open one.
+  const newChat = () => { setTab('chat'); setChatReset((n) => n + 1); closeSidebar(); };
+  const newProject = () => { setTab('build'); setProjectReset((n) => n + 1); closeSidebar(); };
+  const openSettings = (section) => {
+    closeSidebar();
+    window.dispatchEvent(new CustomEvent('synth:open-settings', { detail: { tab: section } }));
+  };
+  const openPanel = (panel) => {
+    closeSidebar();
+    if (panel === 'github') { openSettings('integrations'); return; }
+    setTab('build');
+    window.dispatchEvent(new CustomEvent('synth:open-panel', { detail: { panel } }));
+  };
+  const runSearchAction = (id) => {
+    if (id === 'new-chat') { newChat(); return; }
+    if (id === 'new-project') { newProject(); return; }
+    if (id === 'mode-chat') { choose('chat'); return; }
+    if (id === 'mode-build') { choose('build'); return; }
+    if (id === 'settings') { openSettings('personalization'); return; }
+    if (id === 'notifications') { openSettings('notification'); return; }
+    openPanel(id);
+  };
 
   return (
     <div className={'app' + (pinned ? ' is-pinned' : '')}>
@@ -68,21 +97,23 @@ export default function Home() {
       <div className="edge" onMouseEnter={show} aria-hidden="true" />
       <div className={'scrim' + (drawer ? ' show' : '')} onClick={() => setDrawer(false)} aria-hidden="true" />
 
-      <aside id="sidebar" className={'side' + (pinned ? ' pinned' : '') + (peek ? ' peek' : '') + (drawer ? ' drawer-open' : '')} onMouseEnter={show} onMouseLeave={hide}>
-        <div className="sidehead">
-          <a className="brand" href="/" aria-label="SYNTH home"><img src="/logo-mark.png" alt="" /><span>SYNTH</span></a>
-          <button className={'iconbtn sm pinbtn' + (pinned ? ' on' : '')} onClick={togglePin} aria-pressed={pinned}
-            aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar'} title={pinned ? 'Unpin sidebar' : 'Pin sidebar'}><Pin /></button>
-          <button className="iconbtn sm closebtn" onClick={closeSidebar} aria-label="Close sidebar"><Close /></button>
-        </div>
-        <p className="sidelabel">Workspace</p>
-        <nav aria-label="Workspace">
-          {TABS.map(([k, label, Icon]) => (
-            <button key={k} className={'navbtn' + (tab === k ? ' on' : '')} onClick={() => choose(k)}><Icon />{label}</button>
-          ))}
-        </nav>
-        <div className="sidefoot"><Personalization onBackgroundEffectChange={setBackgroundEffect} /><p className="meta"><i className="dot" />SYNTH Ready to Rock and Roll</p></div>
-      </aside>
+      <WorkspaceSidebar
+        tab={tab}
+        pinned={pinned}
+        peek={peek}
+        drawer={drawer}
+        onSelectTab={choose}
+        onNewChat={newChat}
+        onNewProject={newProject}
+        onOpenSearch={() => { closeSidebar(); setSearchOpen(true); }}
+        onOpenPanel={openPanel}
+        onOpenSettings={openSettings}
+        onClose={closeSidebar}
+        onTogglePin={togglePin}
+        onMouseEnter={show}
+        onMouseLeave={hide}
+        onBackgroundEffectChange={setBackgroundEffect}
+      />
 
       <main className="main" onMouseDown={(e) => { if (manual && !e.target.closest('.panelbtn')) closeSidebar(); }}>
         <header className={'top' + (tab === 'build' ? ' xl' : '')} hidden={tab === 'build'}>
@@ -90,12 +121,15 @@ export default function Home() {
           <button className="iconbtn menubtn" onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer} aria-controls="sidebar"><Menu /></button>
           <img className="topmark" src="/logo-mark.png" alt="" />
           <div className="topttl"><h1 className="toptitle">{title}</h1>{tab === 'build' && <span className="topsub">Think. Build. Evolve.</span>}</div>
+          <button className="iconbtn topsearch" onClick={() => setSearchOpen(true)} aria-label="Search workspace" title="Search workspace"><Search /></button>
         </header>
         <MaintenanceBanner />
         {tab === 'chat' && <CapabilityBanner variant="assistant" />}
-        <div className="workspace-view chat-workspace" hidden={tab !== 'chat'}><Chat seed={seed.tab === 'chat' ? seed.q : ''} /></div>
-        <div className="workspace-view builder-workspace" hidden={tab !== 'build'}><Builder seed={seed.tab === 'build' ? seed.q : ''} onOpenMenu={openBuilderMenu} banner={<CapabilityBanner variant="builder" />} /></div>
+        <div className="workspace-view chat-workspace" hidden={tab !== 'chat'}><Chat seed={seed.tab === 'chat' ? seed.q : ''} resetKey={chatReset} /></div>
+        <div className="workspace-view builder-workspace" hidden={tab !== 'build'}><Builder seed={seed.tab === 'build' ? seed.q : ''} resetKey={projectReset} onOpenMenu={openBuilderMenu} banner={<CapabilityBanner variant="builder" />} /></div>
       </main>
+
+      <WorkspaceSearch open={searchOpen} onClose={() => setSearchOpen(false)} onRun={runSearchAction} />
     </div>
   );
 }

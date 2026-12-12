@@ -31,7 +31,7 @@ import BuilderApprovalDialog from './BuilderApprovalDialog';
 import { AssemblingPreview, AssemblingOverlay, WordCycle } from './Working';
 import { BUILDER_TEMPLATE_CATEGORIES, BUILDER_TEMPLATES, getBuilderTemplatePage } from './builder-templates';
 import { BUILDER_TEMPLATE_EXTRAS } from './builder-template-extras';
-import { Monitor, Tablet, Phone, Download, Arrow, ArrowDown, Plus, Stop, Globe, Build, Refresh, Open, Copy, Send, Close, Edit, Chevron, GitHubMark, Menu, Chat as ChatIcon, FileIcon } from '../lib/icons';
+import { Monitor, Tablet, Phone, Download, Arrow, ArrowDown, Plus, Stop, Globe, Build, Refresh, Open, Copy, Send, Close, Edit, Chevron, GitHubMark, Menu, Chat as ChatIcon, FileIcon, Lock } from '../lib/icons';
 import { safeFrontendText } from '../lib/brand-view.js';
 import { reportTaskNotification } from '../lib/notifications';
 import { diffGitHubProject } from '../lib/github-repo';
@@ -155,7 +155,7 @@ function BuilderTopbar({ projectName, busy, preference, onOpenMenu, onOpenSettin
   );
 }
 
-export default function Builder({ seed, onOpenMenu, banner }) {
+export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
   const [prompt, setPrompt] = useState('');
   const [language, setLanguage] = useState('auto');
   const [languagePreference, setLanguagePreference] = useState('auto');
@@ -502,6 +502,20 @@ export default function Builder({ seed, onOpenMenu, banner }) {
   useEffect(() => () => { timers.current.forEach(clearTimeout); clearTimeout(noteT.current); }, []);
   useEffect(() => { const t = wbox.current; if (t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 180) + 'px'; } }, [prompt]);
   useEffect(() => { if (seed && preferenceReady && !seeded.current) { seeded.current = true; build(seed, true); } }, [seed, preferenceReady]);
+  // "New project" in the sidebar starts a clean project.
+  useEffect(() => { if (resetKey > 0) reset(); }, [resetKey]);
+  // The sidebar asks SYNTHCODE to open one of its settings panels.
+  useEffect(() => {
+    const onOpen = (event) => {
+      const panel = event.detail?.panel;
+      if (panel === 'skills') setSkillsOpen(true);
+      else if (panel === 'designs') setDesignsOpen(true);
+      else if (panel === 'connections') setConnectionsOpen(true);
+      else if (panel === 'language') setSettingsOpen(true);
+    };
+    window.addEventListener('synth:open-panel', onOpen);
+    return () => window.removeEventListener('synth:open-panel', onOpen);
+  }, []);
   useEffect(() => {
     if (!busy && queued && okRef.current && !criticalReview) {
       const q = queued;
@@ -1267,7 +1281,7 @@ export default function Builder({ seed, onOpenMenu, banner }) {
         {/* Both tabs stay mounted so the preview keeps its state when you look at the files and back. */}
         <div className="pane" hidden={view !== 'preview'}>
           <div className="preview-browser-frame" style={{ width: WIDTH[dev] }}>
-            <div className="preview-addressbar" aria-label="Preview address bar"><span className="preview-window-dots"><i /><i /><i /></span><span className="preview-address-lock" aria-hidden="true">●</span><span className="preview-host">synth.preview</span><span className="preview-address-path">/{selected || currentEntry || 'index.html'}</span><span className="preview-address-state">{previewCheck ? 'Checking' : busy ? 'Building' : 'Local'}</span></div>
+            <div className="preview-addressbar" aria-label="Preview address bar"><span className="preview-window-dots"><i /><i /><i /></span><span className="preview-address-lock" aria-hidden="true"><Lock width="11" height="11" /></span><span className="preview-host">synth.preview</span><span className="preview-address-path">/{selected || currentEntry || 'index.html'}</span><span className="preview-address-state">{previewCheck ? 'Checking' : busy ? 'Building' : 'Local'}</span></div>
             <div className="preview-browser-content">
               {(previewProblem || previewHeld.length > 0) && !busy && (
                 <div className="preview-notices">

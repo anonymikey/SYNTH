@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Check } from '../lib/icons';
 
 async function apiJson(url, options) {
   const response = await fetch(url, { cache: 'no-store', ...options });
@@ -85,7 +86,7 @@ export default function GitHubPullRequestDialog({ open, repository, changes = []
         </header>
         {created ? (
           <div className="github-pr-success" role="status">
-            <span className="github-pr-success-mark" aria-hidden="true">✓</span>
+            <span className="github-pr-success-mark" aria-hidden="true"><Check width="18" height="18" /></span>
             <h3>Pull request opened</h3>
             <p>Branch <code>{created.branch}</code> is ready for review. SYNTH did not merge or deploy it.</p>
             {created.url && <a className="integration-action primary" href={created.url} target="_blank" rel="noreferrer">Review pull request #{created.number}</a>}

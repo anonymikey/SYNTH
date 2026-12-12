@@ -31,7 +31,7 @@ function toApi(msgs) {
   return msgs.map((m, i) => ({ role: m.role, content: m.role === 'user' && i === last && i >= msgs.length - 6 ? withImages(m.content, m.images, 'Describe this image.') : m.content }));
 }
 
-export default function Chat({ seed }) {
+export default function Chat({ seed, resetKey = 0 }) {
   const [msgs, setMsgs] = useState([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -54,6 +54,8 @@ export default function Chat({ seed }) {
   }
 
   useEffect(() => { if (seed && !seeded.current) { seeded.current = true; send(seed); } }, [seed]);
+  // "New chat" in the sidebar starts a clean conversation.
+  useEffect(() => { if (resetKey > 0) clearChat(); }, [resetKey]);
   useEffect(() => { const t = box.current; if (t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 180) + 'px'; } }, [input]);
 
   async function runText(baseMessages, loggedPrompt, { replaceIndex = null, original = null } = {}) {

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Arrow } from '../lib/icons';
 
 const VIDEO_SRC = '/videos/synth-github-update.mp4';
 
@@ -40,7 +41,7 @@ export function GitHubUpdateReadMore({ href = '/dev-updates/synthcode-github-rep
   return (
     <>
       <button type="button" className="du-btn gh-update-read-more" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        Read more <span aria-hidden="true">→</span>
+        Read more <Arrow width="16" height="16" aria-hidden="true" />
       </button>
       <dialog
         className="gh-update-dialog"
@@ -64,7 +65,7 @@ export function GitHubUpdateReadMore({ href = '/dev-updates/synthcode-github-rep
           <GitHubUpdateVideoPlayer className="gh-update-modal-player" />
           <footer className="gh-update-dialog-footer">
             <span>46-second walkthrough</span>
-            <Link href={href} className="gh-update-full-link">Read the full update <span aria-hidden="true">→</span></Link>
+            <Link href={href} className="gh-update-full-link">Read the full update <Arrow width="16" height="16" aria-hidden="true" /></Link>
           </footer>
         </div>
       </dialog>

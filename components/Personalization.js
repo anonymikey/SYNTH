@@ -2,12 +2,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DEFAULT_PERSONALIZATION, normalizePersonalization, applyPersonalization, prepareWorkspaceWallpaper } from '../lib/personalization';
-import { Close, Settings as SettingsIcon } from '../lib/icons';
+import { Check, Close, Settings as SettingsIcon } from '../lib/icons';
+import { freshBadges, clearBadge } from '../lib/newbadge';
 import NotificationSettings from './NotificationSettings';
 import GitHubIntegrationSettings from './GitHubIntegrationSettings';
 
 const STORAGE_KEY = 'synth-personalization-v1';
+const MOTION_KEY = 'synth-reduce-motion';
 const INTEGRATIONS_SEEN_KEY = 'synth-integrations-seen-v1';
+const WORKSPACE_NEW_KEY = 'synth-workspace-tab-new-v1';
 const THEME_CHOICES = [
   { id: 'midnight', title: 'Dark', note: 'SYNTH’s deep original palette', color: '#10162e', toast: 'Switching off the lights' },
   { id: 'light', title: 'Light', note: 'Bright surfaces, calm contrast', color: '#edf2fb', toast: 'Bringing in the daylight' },
@@ -50,6 +53,7 @@ const BACKGROUND_EFFECTS = [
 ];
 const TABS = [
   { id: 'personalization', label: 'Personalization' },
+  { id: 'workspace', label: 'Workspace' },
   { id: 'notification', label: 'Notification' },
   { id: 'integrations', label: 'Integrations' },
 ];
@@ -63,18 +67,20 @@ function OptionGroup({ label, value, choices, onChange, className = '' }) {
           onClick={() => onChange(choice.id)} aria-pressed={value === choice.id}>
           {choice.color && <i className="pref-swatch" style={{ '--swatch': choice.color }} aria-hidden="true" />}
           <span className="pref-choice-copy"><b>{choice.title}</b>{choice.note && <small>{choice.note}</small>}</span>
-          {value === choice.id && <span className="pref-check" aria-hidden="true">✓</span>}
+          {value === choice.id && <span className="pref-check" aria-hidden="true"><Check width="15" height="15" /></span>}
         </button>
       ))}
     </div>
   );
 }
 
-export default function Personalization({ onBackgroundEffectChange }) {
+export default function Personalization({ onBackgroundEffectChange, pinned = false, onTogglePinned }) {
   const [open, setOpen] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
   const [ready, setReady] = useState(false);
   const [activeTab, setActiveTab] = useState('personalization');
   const [integrationsNew, setIntegrationsNew] = useState(false);
+  const [workspaceNew, setWorkspaceNew] = useState(false);
   const [integrationNotice, setIntegrationNotice] = useState('');
   const [prefs, setPrefs] = useState(DEFAULT_PERSONALIZATION);
   const trigger = useRef(null);
@@ -94,7 +100,26 @@ export default function Personalization({ onBackgroundEffectChange }) {
     applyPersonalization(next);
     onBackgroundEffectChange?.(next.backgroundEffect);
     try { setIntegrationsNew(localStorage.getItem(INTEGRATIONS_SEEN_KEY) !== '1'); } catch { setIntegrationsNew(true); }
+    setWorkspaceNew(freshBadges(WORKSPACE_NEW_KEY, ['workspace']).length > 0);
     setReady(true);
+  }, []);
+
+  // The sidebar and the search palette can open a specific settings section.
+  useEffect(() => {
+    const onOpen = (event) => {
+      const tab = event.detail?.tab;
+      if (TABS.some((item) => item.id === tab)) setActiveTab(tab);
+      setOpen(true);
+    };
+    window.addEventListener('synth:open-settings', onOpen);
+    return () => window.removeEventListener('synth:open-settings', onOpen);
+  }, []);
+
+  useEffect(() => {
+    let saved = false;
+    try { saved = localStorage.getItem(MOTION_KEY) === '1'; } catch {}
+    setReduceMotion(saved);
+    document.documentElement.dataset.motion = saved ? 'reduced' : 'full';
   }, []);
 
   useEffect(() => {
@@ -177,6 +202,15 @@ export default function Personalization({ onBackgroundEffectChange }) {
     setPrefs({ ...DEFAULT_PERSONALIZATION });
   }
 
+  function toggleReduceMotion() {
+    setReduceMotion((current) => {
+      const next = !current;
+      try { localStorage.setItem(MOTION_KEY, next ? '1' : '0'); } catch {}
+      document.documentElement.dataset.motion = next ? 'reduced' : 'full';
+      return next;
+    });
+  }
+
   function openSettings() {
     setActiveTab('personalization');
     setOpen(true);
@@ -201,8 +235,8 @@ export default function Personalization({ onBackgroundEffectChange }) {
 
   return (
     <>
-      <button ref={trigger} type="button" className="navbtn settings-launch" onClick={openSettings} aria-haspopup="dialog" aria-expanded={open}>
-        <SettingsIcon /><span>Settings</span>
+      <button ref={trigger} type="button" className="navbtn settings-launch sb-row" onClick={openSettings} aria-haspopup="dialog" aria-expanded={open}>
+        <span className="sb-ico"><SettingsIcon /></span><span className="sb-label">Settings</span>
       </button>
       {open && ready && createPortal(
         <div className="settings-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
@@ -216,8 +250,13 @@ export default function Personalization({ onBackgroundEffectChange }) {
                 <button key={tab.id} ref={(node) => { tabButtons.current[tab.id] = node; }} type="button" role="tab"
                   id={`settings-tab-${tab.id}`} aria-selected={activeTab === tab.id} aria-controls={`settings-panel-${tab.id}`}
                   tabIndex={activeTab === tab.id ? 0 : -1} className={'settings-tab' + (activeTab === tab.id ? ' active' : '')}
-                  onClick={() => { setActiveTab(tab.id); if (tab.id === 'integrations') markIntegrationsSeen(); }}>
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    if (tab.id === 'integrations') markIntegrationsSeen();
+                    if (tab.id === 'workspace' && workspaceNew) { clearBadge(WORKSPACE_NEW_KEY, 'workspace'); setWorkspaceNew(false); }
+                  }}>
                   {tab.label}{tab.id === 'integrations' && integrationsNew && <span className="settings-new-badge">New</span>}
+                  {tab.id === 'workspace' && workspaceNew && <span className="settings-new-badge">New</span>}
                 </button>
               ))}
             </div>
@@ -270,6 +309,22 @@ export default function Personalization({ onBackgroundEffectChange }) {
                     <OptionGroup label="Message spacing" value={prefs.density} choices={DENSITIES} onChange={(value) => update('density', value)} className="seg-options" />
                   </section>
               </div>
+              <div id="settings-panel-workspace" role="tabpanel" aria-labelledby="settings-tab-workspace" tabIndex={0} hidden={activeTab !== 'workspace'}>
+                <section className="pref-section">
+                  <div className="pref-heading"><div><h3>Sidebar</h3><p>Choose how the workspace sidebar behaves on wide screens.</p></div></div>
+                  <button type="button" className={'settings-switch' + (pinned ? ' on' : '')} role="switch" aria-checked={pinned} onClick={onTogglePinned}>
+                    <span className="settings-switch-track" aria-hidden="true"><i /></span>
+                    <span className="settings-switch-copy"><b>Keep the sidebar pinned</b><small>{pinned ? 'The sidebar stays open until you unpin it.' : 'The sidebar opens on hover and closes when you move away.'}</small></span>
+                  </button>
+                </section>
+                <section className="pref-section">
+                  <div className="pref-heading"><div><h3>Motion</h3><p>Reduce animation across the workspace.</p></div></div>
+                  <button type="button" className={'settings-switch' + (reduceMotion ? ' on' : '')} role="switch" aria-checked={reduceMotion} onClick={toggleReduceMotion}>
+                    <span className="settings-switch-track" aria-hidden="true"><i /></span>
+                    <span className="settings-switch-copy"><b>Reduce motion</b><small>{reduceMotion ? 'Animations are off.' : 'Sidebar, dialogs and icons animate.'}</small></span>
+                  </button>
+                </section>
+              </div>
               <div id="settings-panel-notification" role="tabpanel" aria-labelledby="settings-tab-notification" tabIndex={0} hidden={activeTab !== 'notification'}>
                 <NotificationSettings />
               </div>
@@ -278,7 +333,7 @@ export default function Personalization({ onBackgroundEffectChange }) {
               </div>
             </div>
             <footer className="settings-foot">
-              <span>{activeTab === 'personalization' ? 'Appearance saved automatically on this device.' : activeTab === 'notification' ? 'Notification choices saved on this device.' : 'GitHub access is scoped to your connected account.'}</span>
+              <span>{activeTab === 'personalization' ? 'Appearance saved automatically on this device.' : activeTab === 'workspace' ? 'Workspace layout saved on this device.' : activeTab === 'notification' ? 'Notification choices saved on this device.' : 'GitHub access is scoped to your connected account.'}</span>
               <div>{activeTab === 'personalization' && <button type="button" className="settings-reset" onClick={reset}>Reset defaults</button>}<button type="button" className="primary settings-done" onClick={() => setOpen(false)}>Done</button></div>
             </footer>
           </section>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { GitHubMark } from '../lib/icons';
+import { Check, GitHubMark } from '../lib/icons';
 
 const notices = {
   connected: 'GitHub connected. Choose which repositories SYNTH may reach in the GitHub App installation.',
@@ -77,7 +77,7 @@ export default function GitHubIntegrationSettings({ notice = '' }) {
       {message && <p className="integration-notice" role="status">{message}</p>}
       {error && <p className="integration-error" role="alert">{error}</p>}
       {successPopup && <div className="github-connected-toast" role="status" aria-live="polite" aria-atomic="true">
-        <span className="github-connected-toast-mark" aria-hidden="true">✓</span>
+        <span className="github-connected-toast-mark" aria-hidden="true"><Check width="16" height="16" /></span>
         <span><b>GitHub connected</b><small>Your selected repositories are ready to import into SYNTHCODE.</small></span>
         <button type="button" aria-label="Dismiss GitHub connected message" onClick={() => setSuccessPopup(false)}>×</button>
       </div>}
