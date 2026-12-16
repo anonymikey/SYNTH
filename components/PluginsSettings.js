@@ -11,6 +11,10 @@ import { PLUGIN_SECTIONS, PLUGIN_TABS, findCatalogPlugin, marketplacePage, plugi
 // colour tile with its initials.
 function Tile({ entry, name = '', size = 34 }) {
   const icon = entry?.connector ? CONNECTOR_ICONS[entry.connector] : null;
+  const iconUrl = icon ? '' : String(entry?.iconUrl || '');
+  const [failed, setFailed] = useState('');
+  const showImage = Boolean(iconUrl) && failed !== iconUrl;
+  const hasBrand = Boolean(icon) || showImage;
   const text = String(entry?.icon?.text || '').trim();
   const initials = text || String(entry?.displayName || name || '?')
     .replace(/[^A-Za-z0-9 ]+/g, ' ')
@@ -22,8 +26,12 @@ function Tile({ entry, name = '', size = 34 }) {
     .toUpperCase()
     .slice(0, 2);
   return (
-    <span className={'conn-tile plug-tile' + (icon ? '' : ' text')} style={{ width: size, height: size, ...(icon ? null : { background: entry?.icon?.color || 'rgba(148,163,184,.22)' }) }} aria-hidden="true">
-      {icon ? <svg viewBox="0 0 24 24" width={Math.round(size * 0.58)} height={Math.round(size * 0.58)} fill={icon.hex}><path d={icon.d} /></svg> : <b style={{ fontSize: Math.max(10, Math.round(size * 0.34)) }}>{initials}</b>}
+    <span className={'conn-tile plug-tile' + (hasBrand ? '' : ' text') + (showImage ? ' img' : '')} style={{ width: size, height: size, ...(hasBrand ? null : { background: entry?.icon?.color || 'rgba(148,163,184,.22)' }) }} aria-hidden="true">
+      {icon
+        ? <svg viewBox="0 0 24 24" width={Math.round(size * 0.58)} height={Math.round(size * 0.58)} fill={icon.hex}><path d={icon.d} /></svg>
+        : showImage
+          ? <img src={iconUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(iconUrl)} />
+          : <b style={{ fontSize: Math.max(10, Math.round(size * 0.34)) }}>{initials}</b>}
     </span>
   );
 }
@@ -427,6 +435,7 @@ export default function PluginsSettings({ open, onClose, plugins = [], canManage
     const tags = Array.isArray(entry?.tags) && entry.tags.length ? entry.tags : (Array.isArray(manifest.keywords) ? manifest.keywords : []);
     const manifestName = manifest.name;
     const page = entry ? marketplacePage(entry.name) : '';
+    const tabs = installed ? ['overview', 'files'] : ['overview'];
 
     return (
       <div className="plug-detail">
@@ -442,14 +451,14 @@ export default function PluginsSettings({ open, onClose, plugins = [], canManage
         </div>
 
         <div className="plug-tabbar" role="tablist" aria-label="Plugin views">
-          {['overview', 'files'].map((item) => (
+          {tabs.map((item) => (
             <button key={item} type="button" role="tab" aria-selected={view === item} className={view === item ? 'on' : ''} onClick={() => { setView(item); setOpenItem(''); }}>
               {item === 'overview' ? 'Overview' : `Files · ${files.length}`}
             </button>
           ))}
         </div>
 
-        {view === 'files' ? (
+        {installed && view === 'files' ? (
           <div className="plug-files">
             {files.map((file) => (
               <div className="plug-file" key={file.path}>
@@ -598,7 +607,7 @@ export default function PluginsSettings({ open, onClose, plugins = [], canManage
 
   return createPortal(
     <div className="builder-settings-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose?.(); }}>
-      <aside id="synthcode-plugins" ref={dialogRef} className="builder-settings-panel wide" role="dialog" aria-modal="true" aria-labelledby="plugins-title" aria-describedby="plugins-description">
+      <aside id="synthcode-plugins" ref={dialogRef} className="builder-settings-panel wide plug-panel" role="dialog" aria-modal="true" aria-labelledby="plugins-title" aria-describedby="plugins-description">
         <header className="builder-settings-head">
           <div>
             <span className="builder-settings-kicker">SYNTHCODE</span>
@@ -612,7 +621,7 @@ export default function PluginsSettings({ open, onClose, plugins = [], canManage
           {detail ? detailView() : listView()}
         </div>
 
-        <footer className="builder-settings-foot">
+        <footer className="builder-settings-foot plug-foot">
           <span>Data only. No code runs. Commands appear in the composer.</span>
           <button type="button" className="primary settings-done" onClick={onClose}>Done</button>
         </footer>

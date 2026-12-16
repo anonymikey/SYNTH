@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FEATURED_PLUGINS, PLUGIN_SECTIONS, PLUGIN_SOURCE, PLUGIN_TABS,
-  findCatalogPlugin, iconKeyFor, mapMarketplace, mapMarketplaceEntry, marketplacePage, pluginsFor,
+  findCatalogPlugin, iconKeyFor, iconUrlFor, mapMarketplace, mapMarketplaceEntry, marketplacePage, pluginsFor,
 } from '../lib/plugin-catalog.js';
+import snapshot from '../lib/plugin-marketplace-snapshot.js';
 
 const raw = [
   { name: 'github', description: 'Official GitHub MCP server', author: { name: 'Anthropic' }, category: 'productivity', source: './external_plugins/github', homepage: 'https://github.com/anthropics/claude-plugins-official/tree/main/external_plugins/github' },
@@ -11,6 +12,10 @@ const raw = [
   { name: 'superpowers', description: 'Core skills library for Claude Code', category: 'development', source: { source: 'url', url: 'https://github.com/obra/superpowers.git', sha: 'abc123' } },
   { name: 'commit-commands', description: 'Commands for git commit workflows', author: { name: 'Anthropic' }, category: 'productivity', source: './plugins/commit-commands' },
   { name: 'acme-notes', displayName: 'Acme Notes', description: 'Notes for teams', author: { name: 'Acme' }, category: 'productivity', tags: ['notes'], source: { source: 'git-subdir', url: 'https://github.com/acme/notes.git', path: 'plugins/notes', ref: 'main' }, version: '2.1.0' },
+  { name: 'acme-web', description: 'Web tools', author: { name: 'Acme' }, homepage: 'https://www.acme.com/tools', source: './plugins/acme-web' },
+  { name: 'claude-lsp', description: 'Anthropic helper', author: { name: 'Anthropic' }, source: './plugins/claude-lsp' },
+  { name: 'discord', description: 'Discord bridge', source: './external_plugins/discord' },
+  { name: 'fakechat', description: 'Local chat', source: './external_plugins/fakechat' },
   { name: 'github', description: 'A duplicate that must be dropped', author: { name: 'Anthropic' }, source: './plugins/github' },
 ];
 
@@ -42,9 +47,35 @@ test('the real brand mark is used when the directory names a brand', () => {
   assert.equal(iconKeyFor({ name: 'acme-notes', author: 'Acme' }), '');
 });
 
+test('every plugin gets a real icon link when it has a site, repo or Anthropic author', () => {
+  const site = mapMarketplaceEntry(raw.find((item) => item.name === 'acme-web'));
+  assert.equal(site.connector, '');
+  assert.equal(site.iconUrl, 'https://icons.duckduckgo.com/ip3/acme.com.ico');
+  const repo = mapMarketplaceEntry(raw.find((item) => item.name === 'acme-notes'));
+  assert.equal(repo.iconUrl, 'https://github.com/acme.png?size=96');
+  const anthropic = mapMarketplaceEntry(raw.find((item) => item.name === 'claude-lsp'));
+  assert.equal(anthropic.iconUrl, 'https://github.com/anthropics.png?size=96');
+  assert.equal(iconUrlFor({ name: 'github', connector: 'github' }), '');
+  assert.equal(iconUrlFor({ name: 'local-only', author: 'Someone' }), '');
+  const github = mapMarketplaceEntry(raw.find((item) => item.name === 'github'));
+  assert.equal(github.connector, 'github');
+  assert.equal(github.iconUrl, '');
+  const discord = mapMarketplaceEntry(raw.find((item) => item.name === 'discord'));
+  assert.equal(discord.iconUrl, 'https://icons.duckduckgo.com/ip3/discord.com.ico');
+  const fakechat = mapMarketplaceEntry(raw.find((item) => item.name === 'fakechat'));
+  assert.equal(fakechat.iconUrl, 'https://icons.duckduckgo.com/ip3/claude.com.ico');
+});
+
+test('every plugin in the saved real directory has an icon', () => {
+  const entries = mapMarketplace({ plugins: snapshot });
+  assert.ok(entries.length > 300);
+  const missing = entries.filter((entry) => !entry.connector && !entry.iconUrl).map((entry) => entry.name);
+  assert.deepEqual(missing, []);
+});
+
 test('the directory is sorted, unique and split into real sections', () => {
   const entries = mapMarketplace({ plugins: raw });
-  assert.deepEqual(entries.map((item) => item.name), ['acme-notes', 'commit-commands', 'frontend-design', 'github', 'superpowers']);
+  assert.deepEqual(entries.map((item) => item.name), ['acme-notes', 'acme-web', 'claude-lsp', 'commit-commands', 'discord', 'fakechat', 'frontend-design', 'github', 'superpowers']);
   assert.equal(entries.find((item) => item.name === 'commit-commands').section, 'anthropic');
   assert.equal(entries.find((item) => item.name === 'github').section, 'featured');
   assert.equal(entries.find((item) => item.name === 'frontend-design').section, 'featured');
