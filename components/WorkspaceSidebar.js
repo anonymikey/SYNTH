@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Personalization from './Personalization';
 import {
   MessagePlus, FolderPlus, Search, Palette, Puzzle, Plug, Settings, More, BookOpen, Volume, Edit,
-  Activity, Mail, Home, ArrowUpRight, GitHubMark, Close, Pin, Sparkles, Terminal, Chevron, Layers,
+  Activity, Mail, Home, ArrowUpRight, GitHubMark, Close, Pin, Sparkles, Terminal, Chevron, Layers, LogOut,
 } from '../lib/icons';
 import { freshBadges, clearBadge } from '../lib/newbadge';
 
@@ -37,12 +37,17 @@ const MORE = [
 export default function WorkspaceSidebar({
   tab, pinned, peek, drawer, onSelectTab, onNewChat, onNewProject, onOpenSearch,
   onOpenPanel, onOpenSettings, onClose, onTogglePin, onMouseEnter, onMouseLeave,
-  onBackgroundEffectChange,
+  onBackgroundEffectChange, user, chats = [], projects = [], activeChatId = '', activeProjectId = '',
+  onOpenChat, onOpenProject, onDeleteChat, onDeleteProject, onRenameChat, onRenameProject,
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const [renamingId, setRenamingId] = useState('');
+  const [renameValue, setRenameValue] = useState('');
   const [newIds, setNewIds] = useState([]);
   const [keyHint, setKeyHint] = useState('Ctrl K');
   const moreWrap = useRef(null);
+  const accountEmail = String(user?.email || '').trim();
+  const accountInitial = (accountEmail.charAt(0) || 'S').toUpperCase();
 
   // New badges come from this browser and expire on their own.
   useEffect(() => { setNewIds(freshBadges(NEW_KEY, CODE_TOOLS.map((tool) => tool.id))); }, []);
@@ -110,6 +115,62 @@ export default function WorkspaceSidebar({
       </div>
 
       <div className="sb-scroll">
+        {chats.length > 0 && (
+          <>
+            <p className="sidelabel">Saved chats</p>
+            <nav aria-label="Saved chats" className="sb-list sb-saved">
+              {chats.map((chat) => {
+                const label = chat.title || 'New chat';
+                const editing = renamingId === chat.id;
+                return (
+                  <div key={chat.id} className={'sb-item' + (activeChatId === chat.id ? ' on' : '')}>
+                    {editing ? (
+                      <input className="sb-rename-input" value={renameValue} autoFocus
+                        onChange={(event) => setRenameValue(event.target.value)}
+                        onBlur={() => { if (renameValue.trim()) onRenameChat?.(chat.id, renameValue.trim()); setRenamingId(''); }}
+                        onKeyDown={(event) => { if (event.key === 'Enter') { event.currentTarget.blur(); } if (event.key === 'Escape') { setRenamingId(''); } }}
+                        aria-label="Rename chat" />
+                    ) : (
+                      <button type="button" className="sb-row sb-saved-open" onClick={() => onOpenChat?.(chat.id)} title={label} aria-current={activeChatId === chat.id ? 'true' : undefined}>
+                        <span className="sb-label">{label}</span>
+                      </button>
+                    )}
+                    {!editing && <button type="button" className="sb-item-rename" onClick={() => { setRenamingId(chat.id); setRenameValue(label); }} aria-label={`Rename chat ${label}`} title="Rename chat"><Edit width="14" height="14" /></button>}
+                    <button type="button" className="sb-item-del" onClick={() => onDeleteChat?.(chat.id)} aria-label={`Delete chat ${label}`} title="Delete chat"><Close width="14" height="14" /></button>
+                  </div>
+                );
+              })}
+            </nav>
+          </>
+        )}
+        {projects.length > 0 && (
+          <>
+            <p className="sidelabel">Saved projects</p>
+            <nav aria-label="Saved projects" className="sb-list sb-saved">
+              {projects.map((project) => {
+                const label = project.title || 'New project';
+                const editing = renamingId === project.id;
+                return (
+                  <div key={project.id} className={'sb-item' + (activeProjectId === project.id ? ' on' : '')}>
+                    {editing ? (
+                      <input className="sb-rename-input" value={renameValue} autoFocus
+                        onChange={(event) => setRenameValue(event.target.value)}
+                        onBlur={() => { if (renameValue.trim()) onRenameProject?.(project.id, renameValue.trim()); setRenamingId(''); }}
+                        onKeyDown={(event) => { if (event.key === 'Enter') { event.currentTarget.blur(); } if (event.key === 'Escape') { setRenamingId(''); } }}
+                        aria-label="Rename project" />
+                    ) : (
+                      <button type="button" className="sb-row sb-saved-open" onClick={() => onOpenProject?.(project.id)} title={label} aria-current={activeProjectId === project.id ? 'true' : undefined}>
+                        <span className="sb-label">{label}</span>
+                      </button>
+                    )}
+                    {!editing && <button type="button" className="sb-item-rename" onClick={() => { setRenamingId(project.id); setRenameValue(label); }} aria-label={`Rename project ${label}`} title="Rename project"><Edit width="14" height="14" /></button>}
+                    <button type="button" className="sb-item-del" onClick={() => onDeleteProject?.(project.id)} aria-label={`Delete project ${label}`} title="Delete project"><Close width="14" height="14" /></button>
+                  </div>
+                );
+              })}
+            </nav>
+          </>
+        )}
         <p className={'sidelabel sb-group' + (tab === 'chat' ? ' on' : '')}><span>SYNTH ASSISTANT</span></p>
         <nav aria-label="SYNTH ASSISTANT tools" className="sb-list">
           {ASSISTANT_TOOLS.map(({ id, label, Icon }) => (
@@ -142,6 +203,20 @@ export default function WorkspaceSidebar({
       </div>
 
       <div className="sidefoot sb-foot">
+        <div className="sb-account">
+          <div className="sb-account-id">
+            <span className="sb-avatar" aria-hidden="true">{accountInitial}</span>
+            <span className="sb-account-copy">
+              <small>Signed in</small>
+              <b title={accountEmail}>{accountEmail || 'SYNTH account'}</b>
+            </span>
+          </div>
+          <form action="/auth/signout" method="post">
+            <button type="submit" className="sb-signout" aria-label="Sign out of SYNTH" title="Sign out">
+              <LogOut width="16" height="16" /><span>Sign out</span>
+            </button>
+          </form>
+        </div>
         <Personalization onBackgroundEffectChange={onBackgroundEffectChange} pinned={pinned} onTogglePinned={onTogglePin} />
         <div className="sb-more-wrap" ref={moreWrap}>
           <button type="button" className={'sb-row sb-more' + (moreOpen ? ' on' : '')} aria-haspopup="menu"

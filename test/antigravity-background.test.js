@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_PERSONALIZATION, PERSONALIZATION_OPTIONS, normalizePersonalization } from '../lib/personalization.js';
 
-const app = readFileSync(new URL('../app/app/page.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app/app/WorkspaceClient.js', import.meta.url), 'utf8');
 const background = readFileSync(new URL('../components/WorkspaceBackground.js', import.meta.url), 'utf8');
 const component = readFileSync(new URL('../components/Antigravity.js', import.meta.url), 'utf8');
 const settings = readFileSync(new URL('../components/Personalization.js', import.meta.url), 'utf8');

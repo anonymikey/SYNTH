@@ -21,6 +21,7 @@
 .links{display:flex;gap:30px;font-weight:500;color:#d4d9ea;font-size:15px}
 .links a{transition:color .2s}.links a:hover{color:#fff}
 .navcta{display:flex;align-items:center;gap:10px}
+.navlink{font-weight:600;color:#d4d9ea;font-size:14px;padding:8px 4px;transition:color .2s}.navlink:hover{color:#fff}
 .menubtn{display:none;min-height:44px;width:44px;padding:0;border-radius:12px;border:1px solid var(--line);background:transparent;color:#fff;place-items:center}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 20px;border-radius:12px;border:0;font:600 15px var(--font-body),sans-serif;color:#fff;cursor:pointer;transition:transform .15s,filter .2s,box-shadow .2s}
 .btn.solid{background:#1a8cff}.btn.solid:hover{filter:brightness(1.12)}

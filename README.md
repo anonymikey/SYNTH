@@ -1,6 +1,6 @@
 # SYNTH
 
-Free-tier AI assistant (SYNTH ASSISTANT) and responsive web app builder (SYNTHCODE), with provider failover, optional Cloudflare image/voice tools, admin learning evidence and browser-saved personalization. Next.js 15; no database required.
+Free-tier AI assistant (SYNTH ASSISTANT) and responsive web app builder (SYNTHCODE), with provider failover, optional Cloudflare image/voice tools, admin learning evidence and browser-saved personalization. Next.js 15; user accounts use Supabase Auth, and temporary data uses Upstash Redis.
 Written from scratch (not derived from Freebuff's code), so it is yours to license as you like.
 
 ## Run locally
@@ -23,9 +23,10 @@ Free model lineups change often, so the picker reads the provider's live list. S
 1. Push to GitHub.
 2. Import the repo at vercel.com/new.
 3. Add `AI_API_KEY` (and optionally `AI_BASE_URL`, `DEFAULT_MODEL`) under Environment Variables.
-4. Deploy.
+4. Add `SUPABASE_URL` and `SUPABASE_ANON_KEY` for user accounts. See `docs/accounts-setup.md` for the database migration, redirect URLs and email code templates.
+5. Deploy.
 
-Your key is used server-side only. Anyone with the URL can use your free quota, so add a login or rate limit before sharing widely.
+Your key is used server-side only. Workspace requests require a signed-in account. Add rate limits before sharing widely.
 
 ## Workspace appearance
 Open **Settings** at the bottom of the sidebar, then choose **Personalization**. The workspace uses Sora headings and Inter body text by default; you can switch to system, serif or monospace fonts, choose Dark, Light, System, Aurora, Obsidian, Ember or Forest themes, change accent colors used by highlights and bars, adjust text size, and choose chat bubble style and message spacing. You can also upload a raster background image, preview it, adjust its readability overlay and remove it; images are resized and saved only in local storage in this browser and are not uploaded to SYNTH. Preferences save automatically. The Assistant and SYNTHCODE composers share the same compact toolbar layout; uploaded screenshots, voice input and image generation remain available where relevant. A capabilities announcement links the landing page, both workspaces and Dev Updates; clicking one of its actions or its close button dismisses it across all four areas using one shared local-storage flag in that browser.
@@ -35,8 +36,13 @@ Completed Assistant answers and successful SYNTHCODE build outputs include copy,
 
 Share uses the browser's native share sheet when available. Otherwise, the user can explicitly create a 24-hour link that contains **only one selected response**, not its prompt or conversation history. The token is unguessable, the page is excluded from search indexing, and production links require persistent Upstash storage. If that storage is unavailable, the safe fallback is copying the response text. Anyone given a valid share link can view that response until it expires; review sensitive content before creating one. Generated image files are not embedded in response text links; use their Download image control to share the image itself.
 
+## Accounts
+SYNTH uses Supabase Auth for signup, login, email confirmation codes, sign-in codes and password reset. The `/app` workspace and its APIs require a signed-in account. Unauthenticated visitors go to `/signup` first, and the requested workspace path is kept through sign-in. The sidebar account menu signs out through `/auth/signout`. Upstash Redis remains for temporary data such as rate limits, cooldowns, logs, share links, OAuth state and secrets. Chats and projects are saved to the signed-in account through `/api/chats` and `/api/projects`, with Row Level Security in `supabase/migrations/0002_chats_projects.sql`. The sidebar lists saved chats and projects, and the workspace saves changes on its own after a short pause. Uploaded and generated image pixels are not stored with saved chats.
+
+Setup steps are in `docs/accounts-setup.md`. The Phase 1 database migration is `supabase/migrations/0001_accounts.sql`.
+
 ## Ideas for next
-Potential future work—not shipped: persistent saved chats/projects across sessions, login or team accounts, broader rate limits for chat, one-click publishing of SYNTHCODE projects, and an advanced model-comparison view. Markdown answers, code rendering and multi-file projects with a file explorer are already available.
+Potential future work—not shipped: persistent saved chats/projects across sessions, team accounts, broader rate limits for chat, one-click publishing of SYNTHCODE projects, and an advanced model-comparison view. Markdown answers, code rendering and multi-file projects with a file explorer are already available.
 
 ## Learning and admin panel
 

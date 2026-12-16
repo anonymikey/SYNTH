@@ -56,6 +56,7 @@ const TABS = [
   { id: 'workspace', label: 'Workspace' },
   { id: 'notification', label: 'Notification' },
   { id: 'integrations', label: 'Integrations' },
+  { id: 'account', label: 'Account' },
 ];
 const INTEGRATION_NOTICES = new Set(['connected', 'installed', 'cancelled', 'expired', 'unavailable', 'invalid']);
 
@@ -91,6 +92,10 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
   const [themeToast, setThemeToast] = useState(null);
   const [wallpaperBusy, setWallpaperBusy] = useState(false);
   const [wallpaperError, setWallpaperError] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     let saved = null;
@@ -235,6 +240,21 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
     requestAnimationFrame(() => tabButtons.current[next]?.focus());
   }
 
+  async function deleteAccount() {
+    if (deleteConfirm.trim().toUpperCase() !== 'DELETE') { setDeleteError('Type DELETE to confirm.'); return; }
+    setDeleteBusy(true);
+    setDeleteError('');
+    try {
+      const response = await fetch('/api/account', { method: 'DELETE', headers: { 'Content-Type': 'application/json' } });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) { setDeleteError(data.error || 'Your account could not be deleted. Try again.'); setDeleteBusy(false); return; }
+      window.location.href = '/login?logged_out=1';
+    } catch {
+      setDeleteError('Your account could not be deleted. Try again.');
+      setDeleteBusy(false);
+    }
+  }
+
   function markIntegrationsSeen() {
     setIntegrationsNew(false);
     try { localStorage.setItem(INTEGRATIONS_SEEN_KEY, '1'); } catch {}
@@ -338,10 +358,47 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
               <div id="settings-panel-integrations" role="tabpanel" aria-labelledby="settings-tab-integrations" tabIndex={0} hidden={activeTab !== 'integrations'}>
                 <IntegrationsSettings notice={integrationNotice} onOpenPanel={openIntegrationPanel} />
               </div>
+              <div id="settings-panel-account" role="tabpanel" aria-labelledby="settings-tab-account" tabIndex={0} hidden={activeTab !== 'account'}>
+                <section className="pref-section danger-zone">
+                  <div className="pref-heading"><div><h3>Danger zone</h3><p>These actions are permanent and cannot be undone.</p></div></div>
+                  <div className="danger-zone-card">
+                    <div>
+                      <b>Delete account</b>
+                      <p>Permanently delete your account and all saved chats and projects. This cannot be undone.</p>
+                    </div>
+                    <button type="button" className="danger-btn" onClick={() => setDeleteOpen(true)}>Delete account</button>
+                  </div>
+                </section>
+              </div>
             </div>
             <footer className="settings-foot">
               <span>{activeTab === 'personalization' ? 'Appearance saved automatically on this device.' : activeTab === 'workspace' ? 'Workspace layout saved on this device.' : activeTab === 'notification' ? 'Notification choices saved on this device.' : 'Each service connects only with your approval.'}</span>
               <div>{activeTab === 'personalization' && <button type="button" className="settings-reset" onClick={reset}>Reset defaults</button>}<button type="button" className="primary settings-done" onClick={() => setOpen(false)}>Done</button></div>
+            </footer>
+          </section>
+        </div>,
+        document.body,
+      )}
+      {deleteOpen && createPortal(
+        <div className="settings-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDeleteOpen(false); }}>
+          <section className="settings-dialog danger-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
+            <header className="settings-head">
+              <div><span className="settings-kicker">DANGER ZONE</span><h2 id="delete-account-title">Delete account</h2><p>This is permanent. Your account and all saved chats and projects will be deleted.</p></div>
+              <button type="button" className="iconbtn sm settings-close" onClick={() => setDeleteOpen(false)} aria-label="Close"><Close /></button>
+            </header>
+            <div className="settings-content">
+              <section className="pref-section">
+                <p>Type DELETE to confirm account deletion.</p>
+                <input type="text" value={deleteConfirm} onChange={(event) => setDeleteConfirm(event.target.value)} placeholder="DELETE" aria-label="Confirm deletion" />
+                {deleteError && <p className="settings-wallpaper-error" role="alert">{deleteError}</p>}
+              </section>
+            </div>
+            <footer className="settings-foot">
+              <span>This cannot be undone.</span>
+              <div>
+                <button type="button" className="settings-reset" onClick={() => setDeleteOpen(false)} disabled={deleteBusy}>Cancel</button>
+                <button type="button" className="danger-btn" onClick={deleteAccount} disabled={deleteBusy || deleteConfirm.trim().toUpperCase() !== 'DELETE'}>{deleteBusy ? 'Deleting…' : 'Delete account'}</button>
+              </div>
             </footer>
           </section>
         </div>,

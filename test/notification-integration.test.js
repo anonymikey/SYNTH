@@ -17,7 +17,7 @@ test('Settings has the exact accessible Personalization and Notification tabs', 
 });
 
 test('the shared task manager is mounted once for both workspace modes', () => {
-  const workspace = read('../app/app/page.js');
+  const workspace = read('../app/app/WorkspaceClient.js');
   assert.equal((workspace.match(/<NotificationManager\s*\/>/g) || []).length, 1);
   const chat = read('../components/Chat.js');
   const builder = read('../components/Builder.js');

@@ -40,6 +40,9 @@ import { diffGitHubProject } from '../lib/github-repo';
 import { criticalChangedPaths, criticalChangeReason, isClarifyingReply, isExplanationRequest } from '../lib/builder-safety';
 import { previewNonce, withPreviewProbe, readPreviewReport, previewIssueLines } from '../lib/preview-probe';
 import PreviewProblems from './PreviewProblems';
+import { useAutosave } from '../lib/use-autosave';
+import { serializeProject } from '../lib/saved-items';
+import { createSaved, updateSaved } from '../lib/saved-client';
 
 const sourcesFromTools = (toolRuns) => (Array.isArray(toolRuns) ? toolRuns : []).flatMap((tool) => Array.isArray(tool?.sources) ? tool.sources : []);
 
@@ -157,7 +160,7 @@ function BuilderTopbar({ projectName, busy, preference, onOpenMenu, onOpenSettin
   );
 }
 
-export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
+export default function Builder({ seed, resetKey = 0, opened = null, onSaved = null, onOpenMenu, banner }) {
   const [prompt, setPrompt] = useState('');
   const [language, setLanguage] = useState('auto');
   const [languagePreference, setLanguagePreference] = useState('auto');
@@ -252,6 +255,20 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
   const noteT = useRef(null);
   const timers = useRef([]);
   const histFollow = useFollow(history);
+  const savedProject = useMemo(() => serializeProject({ files, dirs, history, language }), [files, dirs, history, language]);
+  const savedProjectSignature = (Object.keys(savedProject.files).length || savedProject.history.length) ? JSON.stringify(savedProject) : '';
+  const projectAutosave = useAutosave({
+    enabled: !busy && Boolean(savedProjectSignature),
+    signature: savedProjectSignature,
+    delay: 1200,
+    save: async ({ id }) => {
+      const payload = serializeProject({ files, dirs, history, language });
+      if (!Object.keys(payload.files).length && !payload.history.length) return null;
+      const project = id ? await updateSaved('projects', id, payload) : await createSaved('projects', payload);
+      return project ? { id: project.id } : null;
+    },
+    onSaved,
+  });
   useEffect(() => {
     let saved = 'auto';
     try { saved = normalizeLanguagePreference(window.localStorage.getItem(LANGUAGE_PREFERENCE_KEY)); } catch {}
@@ -527,6 +544,8 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
   useEffect(() => { if (seed && preferenceReady && !seeded.current) { seeded.current = true; build(seed, true); } }, [seed, preferenceReady]);
   // "New project" in the sidebar starts a clean project.
   useEffect(() => { if (resetKey > 0) reset(); }, [resetKey]);
+  // A saved project chosen from the sidebar opens its files and history.
+  useEffect(() => { if (opened?.project) loadProject(opened.project); }, [opened?.key]);
   // The sidebar asks SYNTHCODE to open one of its settings panels.
   useEffect(() => {
     const onOpen = (event) => {
@@ -925,6 +944,25 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
     if (busy) { skip.current = true; ctl.current?.abort(); }
     setFiles({}); setDirs([]); setSelected(''); setMarks({}); toolsRef.current = []; setTools([]); setLive(''); setHistory([]); setErr(''); setLastBuildImages([]); projectConversation.current = ''; latestBuild.current = ''; setPane('prompt'); setPrompt(''); setQueued(''); setQueuedOptions(null); setCriticalRequest(null); setCriticalReview(null); setBusy(false); setFull(false); setView('preview'); setJustDone(false); setLanguage(languagePreference); setCompileState(null); setGitHubRepository(null); setGitHubPreviewApproved(false); setGitHubPreviewConsentOpen(false); setDesignChoice('synth'); setDesignGitHubOptIn(false); setPreviewIssues([]); setPreviewCheck(''); setPreviewHeld([]); setPreviewProblem(null); setNextDismissed([]);
     a.clear();
+    projectAutosave.adopt('', '');
+  }
+
+  function loadProject(record) {
+    if (busy) { skip.current = true; ctl.current?.abort(); }
+    const nextFiles = {};
+    const rawFiles = record?.files && typeof record.files === 'object' && !Array.isArray(record.files) ? record.files : {};
+    for (const [path, content] of Object.entries(rawFiles)) if (typeof content === 'string') nextFiles[path] = content;
+    const nextDirs = Array.isArray(record?.dirs) ? record.dirs.filter((dir) => typeof dir === 'string') : [];
+    const nextHistory = (Array.isArray(record?.history) ? record.history : []).map((entry) => ({ ...entry, clientId: entry.clientId || newId(), status: entry.status || 'done' }));
+    const nextLanguage = typeof record?.language === 'string' && record.language ? record.language : languagePreference;
+    setFiles(nextFiles); setDirs(nextDirs); setSelected(''); setMarks({}); toolsRef.current = []; setTools([]); setLive(''); setHistory(nextHistory); setErr(''); setLastBuildImages([]); projectConversation.current = ''; latestBuild.current = ''; setPane('preview'); setPrompt(''); setQueued(''); setQueuedOptions(null); setCriticalRequest(null); setCriticalReview(null); setBusy(false); setFull(false); setJustDone(false); setLeaving(false); setEntering(false); setCompileState(null); setGitHubRepository(null); setGitHubPreviewApproved(false); setGitHubPreviewConsentOpen(false); setDesignChoice('synth'); setDesignGitHubOptIn(false); setPreviewIssues([]); setPreviewCheck(''); setPreviewHeld([]); setPreviewProblem(null); setNextDismissed([]);
+    setLanguage(nextLanguage);
+    setSelected(entryFor(nextFiles, nextLanguage) || Object.keys(nextFiles).sort()[0] || '');
+    const resultView = !isSourceOnlyLanguage(nextLanguage) && entryOf(nextFiles) ? 'preview' : 'code';
+    setView(resultView); setMobileTab(resultView === 'code' ? 'code' : 'preview');
+    a.clear();
+    const payload = serializeProject({ files: nextFiles, dirs: nextDirs, history: nextHistory, language: nextLanguage });
+    projectAutosave.adopt(record?.id || '', (Object.keys(payload.files).length || payload.history.length) ? JSON.stringify(payload) : '');
   }
 
   // The user's own file operations in the Code tab. The agent sees these changes on the next request.
@@ -1289,6 +1327,7 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
             {githubRepository && <button type="button" aria-pressed={view === 'files'} className={view === 'files' ? 'on' : ''} onClick={activateFilesView}><FileIcon width="16" height="16" />Files</button>}
           </div>
           <div className="stagebar-right">
+            {projectAutosave.status && <span className={'save-state' + (projectAutosave.status === 'error' ? ' error' : '')} role="status" aria-live="polite">{projectAutosave.status === 'saving' ? 'Saving…' : projectAutosave.status === 'error' ? 'Not saved' : 'Saved'}</span>}
             {busy && <span className="busytag"><i />{using ? 'using ' + using.label : <WordCycle />}…</span>}
             <div className={'stagebar-controls' + (githubRepository ? ' has-repository' : '')}>
               {!githubRepository && <button type="button" className="github-import-toolbar-button" onClick={() => setGitHubImportOpen(true)}><GitHubMark size={17} /><span>Import from GitHub</span></button>}

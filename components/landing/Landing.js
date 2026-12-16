@@ -25,7 +25,7 @@ const FAQ = [
   ['Are my prompts private?', 'Assistant and SYNTHCODE requests are processed by the external AI services configured for this workspace. If the workspace owner enables the optional SYNTH Bridge free-text fallback, text and code may also be processed by an upstream model operator with different retention and training practices. Avoid sharing sensitive information.'],
   ['Are my images stored?', 'Images may be processed by an external AI service to answer your request and are not stored by SYNTH. Logs only record that an image was attached. Avoid sharing confidential information.'],
   ['What can I build?', 'Use Web for multi-file browser pages and apps, or TypeScript for a browser preview that transpiles one plain .ts file without full type-checking or package imports. Python, Rust, Go, C++ and Node.js backend modes generate downloadable source projects and local run instructions only; SYNTHCODE does not compile, test, run, host or deploy those projects.'],
-  ['Do I need an account?', 'No. Open the workspace and start.'],
+  ['Do I need an account?', 'Yes. Create a free SYNTH account to open the workspace. You can sign in with a password or a one-time email code.'],
   ['What are the new image and voice features?', 'SYNTH Image Master provides optional image creation and voice transcription when enabled in workspace settings. These features use a connected external service and are subject to that account’s limits and terms.'],
   ['Will SYNTH remember my appearance settings?', 'Yes. Theme, accent, typography, text size, chat appearance and any custom workspace background image are saved in local storage in this browser only. Images are resized locally and are not uploaded.'],
 ];
@@ -75,6 +75,7 @@ export default function Landing() {
         <Link href="/" className="logo"><img src="/logo-mark.png" alt="" /><span>SYNTH</span></Link>
         <nav className="links" aria-label="Main">{NAV.map(([n, h]) => <a key={n} href={h} onClick={() => setMenu(false)}>{n}</a>)}<Link href="/dev-updates" onClick={() => setMenu(false)}>Dev updates</Link></nav>
         <div className="navcta">
+          <Link href="/login" className="navlink">Log in</Link>
           <Link href="/app" className="btn solid">Open workspace</Link>
           <button className="menubtn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <Close /> : <Menu />}</button>
         </div>
@@ -146,7 +147,7 @@ export default function Landing() {
       {/* PILLARS */}
       <section className="sec center" id="features">
         <Reveal><h2>Empowering <span className="gt">builders and thinkers</span></h2></Reveal>
-        <Reveal delay={100}><p className="lead">One workspace to ask, make and improve. No SYNTH account required; optional services follow their account-specific limits.</p></Reveal>
+        <Reveal delay={100}><p className="lead">One workspace to ask, make and improve. Create an account to open SYNTH ASSISTANT and SYNTHCODE; optional services follow their account-specific limits.</p></Reveal>
         <div className="beam" data-progress><i /><b className="orb" /></div>
         <div className="grid3">
           {[['Think', 'SYNTH ASSISTANT', 'Ask questions, share screenshots and get clearly formatted answers and code.', Chat],
@@ -239,7 +240,7 @@ export default function Landing() {
           <div className="cta">
             <div className="blobs" aria-hidden="true"><i className="b1" /><i className="b2" /></div>
             <h2>Ready to <span className="gt2">build</span>?</h2>
-            <p>Open the workspace and make something in the next minute.</p>
+            <p>Create your account and make something in the next minute.</p>
             <Link href="/app" className="btn big">Open SYNTH workspace <Arrow /></Link>
           </div>
         </Reveal>

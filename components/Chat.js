@@ -18,6 +18,9 @@ import { reportTaskNotification } from '../lib/notifications';
 import ImageProgress from './ImageProgress';
 import GeneratedImage from './GeneratedImage';
 import { detectImageRequest, detectImageEdit, editPrompt, imageCaption } from '../lib/image-intent';
+import { useAutosave } from '../lib/use-autosave';
+import { serializeChatMessages, chatTitle } from '../lib/saved-items';
+import { createSaved, updateSaved } from '../lib/saved-client';
 
 const SYSTEM = `You are SYNTH ASSISTANT: clear, concise and honest. Use Markdown (short paragraphs, lists, fenced code blocks with a language) when it helps.
 When the user shares images: look closely, describe what is actually visible, transcribe any text exactly, read charts and tables carefully, and say so when something is unclear or cut off instead of guessing.`;
@@ -31,7 +34,7 @@ function toApi(msgs) {
   return msgs.map((m, i) => ({ role: m.role, content: m.role === 'user' && i === last && i >= msgs.length - 6 ? withImages(m.content, m.images, 'Describe this image.') : m.content }));
 }
 
-export default function Chat({ seed, resetKey = 0 }) {
+export default function Chat({ seed, resetKey = 0, opened = null, onSaved = null }) {
   const [msgs, setMsgs] = useState([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,6 +50,22 @@ export default function Chat({ seed, resetKey = 0 }) {
   const box = useRef(null);
   const seeded = useRef(false);
   const follow = useFollow(msgs);
+  const msgsRef = useRef(msgs);
+  msgsRef.current = msgs;
+  const savedMessages = serializeChatMessages(msgs);
+  const savedSignature = savedMessages.length ? JSON.stringify({ title: chatTitle(savedMessages), messages: savedMessages }) : '';
+  const autosave = useAutosave({
+    enabled: !busy && !mediaBusy && savedMessages.length > 0,
+    signature: savedSignature,
+    save: async ({ id }) => {
+      const messages = serializeChatMessages(msgsRef.current);
+      if (!messages.length) return null;
+      const payload = { title: chatTitle(messages), messages };
+      const chat = id ? await updateSaved('chats', id, payload) : await createSaved('chats', payload);
+      return chat ? { id: chat.id } : null;
+    },
+    onSaved,
+  });
 
   function getConversationId() {
     if (!conversationId.current) conversationId.current = newId();
@@ -56,6 +75,8 @@ export default function Chat({ seed, resetKey = 0 }) {
   useEffect(() => { if (seed && !seeded.current) { seeded.current = true; send(seed); } }, [seed]);
   // "New chat" in the sidebar starts a clean conversation.
   useEffect(() => { if (resetKey > 0) clearChat(); }, [resetKey]);
+  // A saved chat chosen from the sidebar opens its messages.
+  useEffect(() => { if (opened?.chat) loadChat(opened.chat); }, [opened?.key]);
   useEffect(() => { const t = box.current; if (t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 180) + 'px'; } }, [input]);
 
   async function runText(baseMessages, loggedPrompt, { replaceIndex = null, original = null } = {}) {
@@ -215,13 +236,28 @@ export default function Chat({ seed, resetKey = 0 }) {
     await runImage(prompt, { replaceIndex: index, original, action: 'regenerate' });
   }
 
-  function clearChat() {
+  function stopChat() {
     sequence.current++;
     ctl.current?.abort(); mediaCtl.current?.abort();
     ctl.current = null; mediaCtl.current = null;
     busyRef.current = false; mediaBusyRef.current = false;
-    setBusy(false); setMediaBusy(false); setMsgs([]); setErr(''); setInput('');
+    setBusy(false); setMediaBusy(false); setErr(''); setInput('');
+  }
+
+  function clearChat() {
+    stopChat();
+    setMsgs([]);
     conversationId.current = '';
+    autosave.adopt('', '');
+  }
+
+  function loadChat(record) {
+    stopChat();
+    const messages = serializeChatMessages(record?.messages || []).map((message) => ({ ...message, clientId: newId(), complete: true }));
+    conversationId.current = record?.id || '';
+    const stored = serializeChatMessages(messages);
+    autosave.adopt(record?.id || '', stored.length ? JSON.stringify({ title: chatTitle(stored), messages: stored }) : '');
+    setMsgs(messages);
   }
 
   function saveFeedback(id, value, feedback) {
@@ -251,7 +287,7 @@ export default function Chat({ seed, resetKey = 0 }) {
                 : <button type="button" className="iconbtn primary compose-submit" onClick={() => send()} aria-label="Send" disabled={!input.trim() && !a.images.length}><Up /></button>}
           </div>
         </div>
-        <p className="tools"><span>Describe an image in plain words, or start with /image, and SYNTH creates it. Optional image and voice tools use connected services; account limits and charges may apply. Avoid personal or confidential data.</span>{msgs.length > 0 && <button className="linkbtn" onClick={clearChat}>Clear chat</button>}</p>
+        <p className="tools"><span>Describe an image in plain words, or start with /image, and SYNTH creates it. Optional image and voice tools use connected services; account limits and charges may apply. Avoid personal or confidential data.</span>{msgs.length > 0 && autosave.status && <span className={'save-state' + (autosave.status === 'error' ? ' error' : '')} role="status" aria-live="polite">{autosave.status === 'saving' ? 'Saving chat…' : autosave.status === 'error' ? 'Chat not saved' : 'Chat saved'}</span>}{msgs.length > 0 && <button className="linkbtn" onClick={clearChat}>Clear chat</button>}</p>
       </>
     );
   }

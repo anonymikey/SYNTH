@@ -9,7 +9,7 @@ import {
 } from '../lib/release-banner.js';
 
 const bannerSource = readFileSync(new URL('../components/CapabilityBanner.js', import.meta.url), 'utf8');
-const workspacePage = readFileSync(new URL('../app/app/page.js', import.meta.url), 'utf8');
+const workspacePage = readFileSync(new URL('../app/app/WorkspaceClient.js', import.meta.url), 'utf8');
 const published = updates.filter((u) => u.published);
 
 test('the banner announces the newest published Dev Update, not a fixed release', () => {
