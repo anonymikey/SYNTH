@@ -250,6 +250,13 @@ export default function ConnectionsSettings({
     }
   }
 
+  // GitHub already has its own connection in Settings. The connector card sends the user there
+  // instead of asking for a second GitHub app.
+  function openGitHubIntegration() {
+    window.dispatchEvent(new CustomEvent('synth:open-settings', { detail: { tab: 'integrations' } }));
+    onClose?.();
+  }
+
   function addConnector(entry) {
     if (!canManageWorkspace) { setProblem('Only the workspace owner can add a connection.'); return; }
     setProblem(''); setNote('');
@@ -321,7 +328,10 @@ export default function ConnectionsSettings({
           {entry?.setup === 'none' && !connection && <small className="conn-hint">This service does not publish a server address yet. Add a custom connection when it does.</small>}
           {entry?.setupNote && !connection && <small className="conn-hint">{entry.setupNote}</small>}
           <div className="conn-hero-actions">
-            {!connection && entry?.server && (
+            {!connection && entry?.id === 'github' && (
+              <button type="button" className="primary conn-btn" onClick={openGitHubIntegration}>Use the GitHub integration</button>
+            )}
+            {!connection && entry?.server && entry?.id !== 'github' && (
               <button type="button" className="primary conn-btn" onClick={() => connectEntry(entry)} disabled={busy || !canManageWorkspace}>Set up</button>
             )}
             {!connection && !entry && <span className="conn-badge ready">Saved</span>}
@@ -358,7 +368,9 @@ export default function ConnectionsSettings({
           </div>
         </section>
 
-        {connection ? management(connection) : (
+        {connection ? management(connection) : entry?.id === 'github' ? (
+          <small className="conn-hint">GitHub repositories, imports and pull requests use the SYNTH GitHub App. Connect it once in Settings → Integrations and the same account is used across SYNTH.</small>
+        ) : (
           <small className="conn-hint">
             {entry?.setup === 'app'
               ? `${name} needs an app registered in ${entry.author}. Keep its client id here and its secret in the server settings.`

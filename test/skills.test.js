@@ -230,6 +230,8 @@ test('a write from another site is refused and a write from our own host is allo
   assert.equal(requestOriginOk(req({ origin: 'https://synth.example' })), false, 'no host means the origin cannot be checked');
   assert.equal(requestOriginOk(req({ host: 'synth.example' })), true, 'a request without Origin is not a cross-site form post');
   assert.equal(requestOriginOk(req({ host: 'synth.example', 'x-forwarded-host': 'preview.example, proxy', origin: 'https://preview.example' })), true);
+  assert.equal(requestOriginOk(req({ host: 'internal:3000', origin: 'https://preview.example', 'sec-fetch-site': 'same-origin' })), true, 'a proxy may rewrite Host, and the browser still marks our own page');
+  assert.equal(requestOriginOk(req({ host: 'synth.example', origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' })), false);
 });
 
 test('the skills API stops a request over its rate limit and then allows it again', async () => {

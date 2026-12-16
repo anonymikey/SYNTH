@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Personalization from './Personalization';
 import {
   MessagePlus, FolderPlus, Search, Palette, Puzzle, Plug, Settings, More, BookOpen, Volume, Edit,
-  Activity, Mail, Home, ArrowUpRight, GitHubMark, Close, Pin, Sparkles, Terminal, Chevron,
+  Activity, Mail, Home, ArrowUpRight, GitHubMark, Close, Pin, Sparkles, Terminal, Chevron, Layers,
 } from '../lib/icons';
 import { freshBadges, clearBadge } from '../lib/newbadge';
 
@@ -22,6 +22,7 @@ const CODE_TOOLS = [
   { id: 'designs', label: 'Design systems', Icon: Palette },
   { id: 'skills', label: 'Skills', Icon: Puzzle },
   { id: 'connections', label: 'Connections', Icon: Plug },
+  { id: 'plugins', label: 'Plugins', Icon: Layers },
   { id: 'github', label: 'GitHub', Icon: GitHubMark },
 ];
 const LEARN = [

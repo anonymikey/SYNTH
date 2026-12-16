@@ -94,7 +94,8 @@ test('Assistant and SYNTHCODE workspace controls wrap safely on small screens', 
   assert.match(css, /\.builder-mobile-nav\{grid-column:1;grid-row:4;display:grid/);
   assert.match(css, /\.chat \.tools>span\{display:block/);
   assert.match(css, /padding:6px 12px calc\(6px \+ env\(safe-area-inset-bottom\)\)/);
-  assert.match(css, /\.builder-settings-panel\{[\s\S]*?border-radius:22px 22px 0 0/);
+  assert.match(css, /\.builder-settings-backdrop\{[\s\S]*?align-items:center;justify-content:center/);
+  assert.match(css, /\.builder-settings-panel\{[\s\S]*?border-radius:20px/);
   assert.match(css, /@media\(max-width:380px\)/);
   assert.match(css, /\.builder-topbar\{grid-template-columns:40px minmax\(92px,1fr\) minmax\(104px,1\.1fr\) 80px;column-gap:4px\}/);
   assert.match(css, /\.builder-topbar-actions>button\.iconbtn\.sm\{width:40px;height:40px;min-width:40px;min-height:40px\}/);

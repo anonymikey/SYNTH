@@ -9,6 +9,7 @@ import { SOURCE_ONLY_NOTICE, autoProjectPrompt, autoProjectRetry, inferProjectMo
 import { SOURCE_ONLY_LABEL, describeChoice, resolveStack, sourceOnlySummary } from '../lib/stack';
 import { safeNextStepChips } from '../lib/next-steps';
 import { planSkillUse, skillIndexPrompt, skillUseLine } from '../lib/skills';
+import { collectPluginCommands, commandPalette, expandPluginCommand } from '../lib/plugin-commands';
 import { SYNTH_DESIGN_SYSTEM, designAudit, designPrompt } from '../lib/design-tokens';
 import { compileTypeScript } from '../lib/typescript-client';
 import { useAttach, Thumbs, AttachButton } from './Attach';
@@ -367,6 +368,9 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
     const query = value.slice(1).toLowerCase();
     return skills.filter((skill) => skill && skill.enabled !== false && String(skill.name).startsWith(query)).slice(0, 5);
   }, [prompt, skills]);
+  // Enabled plugins may add commands. A command is data; see lib/plugin-commands.js.
+  const pluginCommands = useMemo(() => collectPluginCommands(plugins), [plugins]);
+  const slashPluginCommands = useMemo(() => commandPalette({ commands: pluginCommands, prompt }).items, [pluginCommands, prompt]);
 
   // The system for this project: the chosen one, or the built-in SYNTH default.
   const designSystem = useMemo(() => {
@@ -630,6 +634,9 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
     // Skills: a /name command picks one, otherwise the saved descriptions decide the match.
     const skillPlan = planSkillUse({ skills, request: text });
     const requestText = skillPlan.request || text;
+    // A plugin command adds its stored body to this request, marked as reference data only.
+    const commandPlan = expandPluginCommand({ commands: pluginCommands, text });
+    const askedText = commandPlan.used.length ? commandPlan.text : requestText;
     const skillLine = skillUseLine(skillPlan.used);
     const makeLog = (mode = '') => {
       const tag = requestedLanguage === 'auto' ? `[auto${mode ? `:${mode}` : ''}] ` : requestedLanguage !== 'web' ? `[${requestedLanguage}] ` : '';
@@ -637,8 +644,8 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
     };
     let logged = makeLog();
     const previousQuestion = history.at(-1)?.status === 'needs_input' ? String(history.at(-1)?.reply || '').replace(/```[\s\S]*?```/g, '').trim().slice(0, 1200) : '';
-    const userText = previousQuestion ? `Previous SYNTHCODE question:\n${previousQuestion}\n\nUser's answer and current request:\n${requestText}`
-      : isExplanationRequest(requestText) ? `Explain or review the supplied project in response to this request. Do not change files unless the user explicitly asks for an edit.\n\n${requestText}` : requestText;
+    const userText = previousQuestion ? `Previous SYNTHCODE question:\n${previousQuestion}\n\nUser's answer and current request:\n${askedText}`
+      : isExplanationRequest(askedText) ? `Explain or review the supplied project in response to this request. Do not change files unless the user explicitly asks for an edit.\n\n${askedText}` : askedText;
     const recentContext = history.slice(-4).map((entry) => {
       const priorReply = String(entry.reply || '').replace(/```[\s\S]*?```/g, '').trim().slice(0, 420);
       return `User request: ${String(entry.text || '').slice(0, 280)}${priorReply ? `\nSYNTHCODE summary: ${priorReply}` : ''}`;
@@ -1054,7 +1061,7 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
         {banner && <div className="builder-capability">{banner}</div>}
         <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} designCount={designs.length} onOpenDesignSystems={() => { setSettingsOpen(false); setDesignsOpen(true); }} connectionCount={usableConnectionCount} onOpenConnections={() => { setSettingsOpen(false); setConnectionsOpen(true); }} pluginCount={plugins.filter((plugin) => plugin.enabled !== false).length} onOpenPlugins={() => { setSettingsOpen(false); setPluginsOpen(true); }} />
         <SkillsSettings open={skillsOpen} onClose={() => setSkillsOpen(false)} skills={skills} canManageWorkspace={skillsAdmin} persistent={skillsPersistent} onReload={loadSkills} />
-        <PluginsSettings open={pluginsOpen} onClose={() => setPluginsOpen(false)} plugins={plugins} canManageWorkspace={pluginsAdmin} persistent={pluginsPersistent} loading={pluginsLoading} onReload={loadPlugins} />
+        <PluginsSettings open={pluginsOpen} onClose={() => setPluginsOpen(false)} plugins={plugins} canManageWorkspace={pluginsAdmin} persistent={pluginsPersistent} loading={pluginsLoading} onReload={loadPlugins} onOpenConnections={() => { setPluginsOpen(false); setConnectionsOpen(true); }} onOpenSkills={() => { setPluginsOpen(false); setSkillsOpen(true); }} />
         <DesignSystemsSettings open={designsOpen} onClose={() => setDesignsOpen(false)} systems={designs} canManageWorkspace={designsAdmin} persistent={designsPersistent} onReload={loadDesignSystems} projectChoice={designChoice} onChooseProject={setDesignChoice} githubProject={Boolean(githubRepository)} githubOptIn={designGitHubOptIn} onToggleGitHubOptIn={setDesignGitHubOptIn} />
         <ConnectionsSettings open={connectionsOpen} onClose={() => setConnectionsOpen(false)} connections={connections} accounts={connectionAccounts} audit={connectionAudit} consents={connectionConsents} canManageWorkspace={connectionsAdmin} tokensReady={connectionTokensReady} persistent={connectionsPersistent} loading={connectionsLoading} onReload={loadConnections} />
         <GitHubImportDialog open={githubImportOpen} existingFiles={files} onClose={() => setGitHubImportOpen(false)} onImport={importGitHubProject} />
@@ -1079,6 +1086,7 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
                   onChange={(e) => setPrompt(e.target.value)} onPaste={a.onPaste}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); build(); } }} />
                 {slashSkills.length > 0 && <div className="slash-skills" role="group" aria-label="Skills for this request"><span>Use a skill</span>{slashSkills.map((skill) => <button key={skill.id || skill.name} type="button" className="slash-skill" onClick={() => setPrompt(`/${skill.name} `)}>/{skill.name}</button>)}</div>}
+                {slashPluginCommands.length > 0 && <div className="slash-skills slash-commands" role="group" aria-label="Plugin commands for this request"><span>Plugin commands</span>{slashPluginCommands.map((item) => <button key={item.id} type="button" className="slash-skill slash-command" title={`${item.title}${item.description ? ` · ${item.description}` : ''}`} onClick={() => setPrompt(item.insert)}>{item.label}</button>)}</div>}
                 <div className="compose-toolbar builder-toolbar">
                   <div className="toolbar-cluster">
                     <AttachButton a={a} />
@@ -1155,7 +1163,7 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
     <section ref={buildRoot} className={'build' + (entering ? ' enter' : '') + (resizing ? ' is-resizing' : '')} data-pane={pane} data-mobile-tab={mobileTab} style={{ '--assistant-width': assistantCollapsed ? '58px' : `${assistantWidth}px` }} {...a.dropProps}>
       <BuilderLanguageSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} preference={languagePreference} onChange={changeLanguagePreference} busy={busy} preferenceReady={preferenceReady} projectStarted={history.length > 0 || hasFiles} currentLanguage={language} skillCount={skills.filter((skill) => skill.enabled !== false).length} onOpenSkills={() => { setSettingsOpen(false); setSkillsOpen(true); }} designCount={designs.length} onOpenDesignSystems={() => { setSettingsOpen(false); setDesignsOpen(true); }} connectionCount={usableConnectionCount} onOpenConnections={() => { setSettingsOpen(false); setConnectionsOpen(true); }} pluginCount={plugins.filter((plugin) => plugin.enabled !== false).length} onOpenPlugins={() => { setSettingsOpen(false); setPluginsOpen(true); }} />
         <SkillsSettings open={skillsOpen} onClose={() => setSkillsOpen(false)} skills={skills} canManageWorkspace={skillsAdmin} persistent={skillsPersistent} onReload={loadSkills} />
-        <PluginsSettings open={pluginsOpen} onClose={() => setPluginsOpen(false)} plugins={plugins} canManageWorkspace={pluginsAdmin} persistent={pluginsPersistent} loading={pluginsLoading} onReload={loadPlugins} />
+        <PluginsSettings open={pluginsOpen} onClose={() => setPluginsOpen(false)} plugins={plugins} canManageWorkspace={pluginsAdmin} persistent={pluginsPersistent} loading={pluginsLoading} onReload={loadPlugins} onOpenConnections={() => { setPluginsOpen(false); setConnectionsOpen(true); }} onOpenSkills={() => { setPluginsOpen(false); setSkillsOpen(true); }} />
         <DesignSystemsSettings open={designsOpen} onClose={() => setDesignsOpen(false)} systems={designs} canManageWorkspace={designsAdmin} persistent={designsPersistent} onReload={loadDesignSystems} projectChoice={designChoice} onChooseProject={setDesignChoice} githubProject={Boolean(githubRepository)} githubOptIn={designGitHubOptIn} onToggleGitHubOptIn={setDesignGitHubOptIn} />
         <ConnectionsSettings open={connectionsOpen} onClose={() => setConnectionsOpen(false)} connections={connections} accounts={connectionAccounts} audit={connectionAudit} consents={connectionConsents} canManageWorkspace={connectionsAdmin} tokensReady={connectionTokensReady} persistent={connectionsPersistent} loading={connectionsLoading} onReload={loadConnections} />
       <GitHubImportDialog open={githubImportOpen} existingFiles={files} onClose={() => setGitHubImportOpen(false)} onImport={importGitHubProject} />
@@ -1255,6 +1263,7 @@ export default function Builder({ seed, resetKey = 0, onOpenMenu, banner }) {
             onChange={(e) => setPrompt(e.target.value)} onPaste={a.onPaste}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); build(); } }} />
           {slashSkills.length > 0 && <div className="slash-skills" role="group" aria-label="Skills for this request"><span>Use a skill</span>{slashSkills.map((skill) => <button key={skill.id || skill.name} type="button" className="slash-skill" onClick={() => setPrompt(`/${skill.name} `)}>/{skill.name}</button>)}</div>}
+          {slashPluginCommands.length > 0 && <div className="slash-skills slash-commands" role="group" aria-label="Plugin commands for this request"><span>Plugin commands</span>{slashPluginCommands.map((item) => <button key={item.id} type="button" className="slash-skill slash-command" title={`${item.title}${item.description ? ` · ${item.description}` : ''}`} onClick={() => setPrompt(item.insert)}>{item.label}</button>)}</div>}
           <div className="compose-toolbar builder-toolbar">
             <div className="toolbar-cluster">
               <AttachButton a={a} />

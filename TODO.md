@@ -180,8 +180,8 @@
 - [x] Add plugin storage (install, uninstall, enable/disable) on top of `lib/db.js`.
 - [x] Merge plugin MCP tools, skills, commands and hooks into the request runtime.
 - [x] Add Settings → Plugins tab with install (JSON) and list view.
-- [ ] Add SSRF-safe manifest/zip fetch and zip extraction.
-- [ ] Add command palette support for `/plugin:command`.
+- [x] Add SSRF-safe manifest/zip fetch and zip extraction (`lib/plugin-source.js`).
+- [x] Add command palette support for `/plugin:command` (`lib/plugin-commands.js`).
 - [ ] Add fixed-action hooks (addContext, requireConfirmation, log, block).
 - [ ] Add admin view of installed plugins.
 - [ ] Publish a Dev Updates article and capability banner when shipped.

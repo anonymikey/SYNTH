@@ -1,6 +1,6 @@
 # Plugins in SYNTH workspaces — implementation plan
 
-**Status:** research and design. Nothing is built yet. The Dev Updates entry `plugins` is still marked "coming next".
+**Status:** Phase 1 and Phase 2 are built, and plugin commands are in the composer palette. Workspace-level install, an admin view and the Dev Updates article are still open. The Dev Updates entry `plugins` is still marked "coming next".
 
 ## 1. What a plugin is in SYNTH
 
@@ -185,9 +185,9 @@ Also surface plugin status in the admin panel: installed count, enabled count, l
 - `lib/plugin-runtime.js`: merge plugin MCP tools, skills, commands, hooks into a request.
 - Tests for manifest parsing, storage, and runtime merge.
 
-**Phase 2 — API routes.**
-- `app/api/plugins/` (list, install, uninstall, enable, config, catalog).
-- SSRF-safe fetch + zip extraction.
+**Phase 2 — API routes.** (built)
+- `app/api/plugins/` (list, install, uninstall, enable, config, source preview).
+- SSRF-safe fetch + zip extraction in `lib/plugin-source.js`: https on port 443, a public address only, pinned DNS, bounded size and time, in-memory extraction, checked paths, 64 KB manifest and 5 MB bundle limits.
 - Consent and same-origin checks (reuse `requestOriginOk`).
 
 **Phase 3 — UI.**
@@ -196,7 +196,7 @@ Also surface plugin status in the admin panel: installed count, enabled count, l
 - Dev Updates article + capability banner + landing copy.
 
 **Phase 4 — Hooks and commands.**
-- Command palette integration (`/plugin:command`).
+- Command palette integration (`/plugin:command`) through `lib/plugin-commands.js`. Built: the composer lists enabled plugin commands, and a chosen command adds its stored body as reference data.
 - Hook execution (fixed action set).
 
 **Phase 5 — Workspace-level install (admin).**

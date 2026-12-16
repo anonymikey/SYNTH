@@ -139,8 +139,14 @@ test('Settings exposes keyboard-navigable Personalization, Notification and New 
   assert.match(settings, /id: 'integrations'/);
   assert.match(settings, /ArrowLeft.*ArrowRight.*Home.*End/);
   assert.match(settings, /settings-new-badge/);
-  assert.match(settings, /GitHubIntegrationSettings/);
+  assert.match(settings, /IntegrationsSettings/);
+  assert.match(settings, /synth:open-panel/);
   assert.match(settings, /url\.searchParams\.delete\('integration'\)/);
+  const hub = source('../components/IntegrationsSettings.js');
+  assert.match(hub, /GitHubIntegrationSettings/);
+  assert.match(hub, /id="integration-github"/);
+  assert.match(hub, /panel: 'connections'/);
+  assert.match(hub, /panel: 'plugins'/);
 });
 
 test('SYNTHCODE imports through its existing file state and does not execute imported code before approval', () => {

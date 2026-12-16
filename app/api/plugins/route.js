@@ -2,6 +2,10 @@ import { isAdmin } from '../../../lib/auth';
 import { maintenanceApiBlock } from '../../../lib/maintenance';
 import { persistent } from '../../../lib/db';
 import { installPlugin, uninstallPlugin, enablePlugin, disablePlugin, listPlugins, getPlugin, setPluginConfig, getPluginComponents, getPluginConfig } from '../../../lib/plugin-store';
+import { manifestToObject } from '../../../lib/plugin-manifest';
+import { fetchPluginSource } from '../../../lib/plugin-source';
+import { marketplaceInstallInput } from '../../../lib/plugin-marketplace';
+import { githubAccessTokenFor } from '../../../lib/github-app';
 import { allowSkillRequest } from '../../../lib/skills-rate';
 import { readSkillsUser, requestOriginOk, skillsCookie, skillOwners } from '../../../lib/skills-identity';
 
@@ -79,6 +83,28 @@ export async function POST(request) {
       return reply({ ok: true, plugin: result.plugin }, 200, owners.cookie);
     }
 
+    if (action === 'source') {
+      // Read a plugin from a link, then show it. The install is a second, separate request.
+      const url = String(body?.url || '').trim();
+      const scope = body?.scope === 'workspace' ? 'workspace' : 'personal';
+      if (scope === 'workspace' && !(await isAdmin())) {
+        return reply({ ok: false, error: 'Only the workspace owner can install a workspace plugin.' }, 403, owners.cookie);
+      }
+      const source = await fetchPluginSource(url);
+      if (!source.ok) return reply({ ok: false, error: source.error }, source.status || 400, owners.cookie);
+      return reply({
+        ok: true,
+        source: {
+          url: source.url,
+          kind: source.kind,
+          bytes: source.bytes,
+          manifest: manifestToObject(source.manifest),
+          counts: source.counts,
+          warnings: source.warnings,
+        },
+      }, 200, owners.cookie);
+    }
+
     if (action === 'config') {
       const name = String(body?.name || '').trim();
       const scope = body?.scope === 'workspace' ? 'workspace' : 'personal';
@@ -97,12 +123,30 @@ export async function POST(request) {
     }
     const owner = scope === 'workspace' ? owners.workspace : owners.user;
     const enabled = body?.enabled;
-    const input = {
-      manifest: body?.manifest !== undefined ? body.manifest : body,
-      components: body?.components,
-      config: body?.config,
-      folderName: body?.folderName,
-    };
+    const catalogName = String(body?.catalog || body?.marketplace || '').trim();
+    const sourceUrl = String(body?.sourceUrl || '').trim();
+    let input;
+    if (catalogName) {
+      // Install from the real directory: the browser sends a name, never the plugin contents.
+      // SYNTH reads the plugin's own text files from its public source.
+      const read = await marketplaceInstallInput(catalogName, { token: await githubAccessTokenFor(request) });
+      if (!read.ok) {
+        return reply({ ok: false, error: read.error, needsConnection: Boolean(read.needsConnection) }, read.status || 400, owners.cookie);
+      }
+      input = { manifest: manifestToObject(read.manifest), components: read.components };
+    } else if (sourceUrl) {
+      // Install from a link: SYNTH reads the file now, so the browser never sends its contents.
+      const source = await fetchPluginSource(sourceUrl);
+      if (!source.ok) return reply({ ok: false, error: source.error }, source.status || 400, owners.cookie);
+      input = { manifest: manifestToObject(source.manifest), components: source.components, config: body?.config };
+    } else {
+      input = {
+        manifest: body?.manifest !== undefined ? body.manifest : body,
+        components: body?.components,
+        config: body?.config,
+        folderName: body?.folderName,
+      };
+    }
     if (enabled !== undefined) input.enabled = enabled === true;
     const result = await installPlugin(input, { scope, owner });
     if (!result.ok) return reply({ ok: false, error: result.error, conflict: Boolean(result.conflict) }, result.status || 400, owners.cookie);

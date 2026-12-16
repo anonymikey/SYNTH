@@ -5,7 +5,7 @@ import { DEFAULT_PERSONALIZATION, normalizePersonalization, applyPersonalization
 import { Check, Close, Settings as SettingsIcon } from '../lib/icons';
 import { freshBadges, clearBadge } from '../lib/newbadge';
 import NotificationSettings from './NotificationSettings';
-import GitHubIntegrationSettings from './GitHubIntegrationSettings';
+import IntegrationsSettings from './IntegrationsSettings';
 
 const STORAGE_KEY = 'synth-personalization-v1';
 const MOTION_KEY = 'synth-reduce-motion';
@@ -216,6 +216,13 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
     setOpen(true);
   }
 
+  // A card in the Integrations tab closes Settings and opens the panel that owns that service.
+  function openIntegrationPanel(panel) {
+    if (!panel) return;
+    setOpen(false);
+    window.dispatchEvent(new CustomEvent('synth:open-panel', { detail: { panel } }));
+  }
+
   function onTabKeyDown(event) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
@@ -329,11 +336,11 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
                 <NotificationSettings />
               </div>
               <div id="settings-panel-integrations" role="tabpanel" aria-labelledby="settings-tab-integrations" tabIndex={0} hidden={activeTab !== 'integrations'}>
-                <GitHubIntegrationSettings notice={integrationNotice} />
+                <IntegrationsSettings notice={integrationNotice} onOpenPanel={openIntegrationPanel} />
               </div>
             </div>
             <footer className="settings-foot">
-              <span>{activeTab === 'personalization' ? 'Appearance saved automatically on this device.' : activeTab === 'workspace' ? 'Workspace layout saved on this device.' : activeTab === 'notification' ? 'Notification choices saved on this device.' : 'GitHub access is scoped to your connected account.'}</span>
+              <span>{activeTab === 'personalization' ? 'Appearance saved automatically on this device.' : activeTab === 'workspace' ? 'Workspace layout saved on this device.' : activeTab === 'notification' ? 'Notification choices saved on this device.' : 'Each service connects only with your approval.'}</span>
               <div>{activeTab === 'personalization' && <button type="button" className="settings-reset" onClick={reset}>Reset defaults</button>}<button type="button" className="primary settings-done" onClick={() => setOpen(false)}>Done</button></div>
             </footer>
           </section>

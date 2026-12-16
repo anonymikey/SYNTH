@@ -45,6 +45,7 @@ GITHUB_APP_SLUG=<GitHub App URL slug>
 GITHUB_CALLBACK_URL=https://YOUR-SYNTH-DOMAIN/api/integrations/github/callback
 GITHUB_SETUP_URL=https://YOUR-SYNTH-DOMAIN/api/integrations/github/installed
 GITHUB_SESSION_SECRET=<64 hexadecimal characters>
+GITHUB_TOKEN=<optional fine-grained token with public read access>
 ```
 
 Generate a random encryption secret locally, without sharing it:
@@ -58,6 +59,10 @@ openssl rand -hex 32
 SYNTH also requires the existing shared Upstash variables `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. GitHub sessions are encrypted before storage; Redis also holds short-lived OAuth state and expiring import snapshots. If shared storage is unavailable, SYNTH refuses GitHub authorization/import rather than keeping a token only in process memory.
 
 Redeploy after changing environment values. In SYNTH, open **Settings → Integrations → GitHub → Connect GitHub**. Authorize the app, then install it for only the repositories you intend to use. You can change repository selection later in GitHub and refresh the Integrations panel.
+
+`GITHUB_TOKEN` is optional. SYNTH uses it for public GitHub reads, such as the file list of a plugin in the Plugins panel. A connected GitHub App account is used first. The token raises the GitHub API limit from 60 to 5,000 requests an hour. Keep it server-side.
+
+Plugin installs also keep the file list of each repository in shared storage for seven days. When GitHub pauses requests, or the server restarts, the saved list is used, so an install still finishes.
 
 ## 3. What users can do
 
