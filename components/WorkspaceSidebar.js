@@ -6,6 +6,7 @@ import {
   Activity, Mail, Home, ArrowUpRight, GitHubMark, Close, Pin, Sparkles, Terminal, Chevron, Layers, LogOut,
 } from '../lib/icons';
 import { freshBadges, clearBadge } from '../lib/newbadge';
+import { getProfile } from '../lib/profile-client';
 
 const NEW_KEY = 'synth-sidebar-new-v1';
 
@@ -48,6 +49,27 @@ export default function WorkspaceSidebar({
   const moreWrap = useRef(null);
   const accountEmail = String(user?.email || '').trim();
   const accountInitial = (accountEmail.charAt(0) || 'S').toUpperCase();
+  const [profileAvatar, setProfileAvatar] = useState(user?.avatarUrl || '');
+  const [profileName, setProfileName] = useState(user?.displayName || '');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const profile = await getProfile();
+        if (!active || !profile) return;
+        setProfileAvatar(profile.avatar_url || '');
+        setProfileName(profile.display_name || '');
+      } catch {}
+    })();
+    const onUpdate = (event) => {
+      const detail = event?.detail || {};
+      if (Object.prototype.hasOwnProperty.call(detail, 'avatarUrl')) setProfileAvatar(detail.avatarUrl || '');
+      if (Object.prototype.hasOwnProperty.call(detail, 'displayName')) setProfileName(detail.displayName || '');
+    };
+    window.addEventListener('synth:profile-updated', onUpdate);
+    return () => { active = false; window.removeEventListener('synth:profile-updated', onUpdate); };
+  }, []);
 
   // New badges come from this browser and expire on their own.
   useEffect(() => { setNewIds(freshBadges(NEW_KEY, CODE_TOOLS.map((tool) => tool.id))); }, []);
@@ -205,10 +227,12 @@ export default function WorkspaceSidebar({
       <div className="sidefoot sb-foot">
         <div className="sb-account">
           <div className="sb-account-id">
-            <span className="sb-avatar" aria-hidden="true">{accountInitial}</span>
+            <button type="button" className="sb-avatar-btn" onClick={() => onOpenSettings?.('account')} aria-label="Open profile information" title="Profile">
+              {profileAvatar ? <img className="sb-avatar-img" src={profileAvatar} alt="" /> : <span className="sb-avatar" aria-hidden="true">{accountInitial}</span>}
+            </button>
             <span className="sb-account-copy">
               <small>Signed in</small>
-              <b title={accountEmail}>{accountEmail || 'SYNTH account'}</b>
+              <b title={accountEmail}>{profileName || accountEmail || 'SYNTH account'}</b>
             </span>
           </div>
           <form action="/auth/signout" method="post">

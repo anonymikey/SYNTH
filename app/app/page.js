@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import WorkspaceClient from './WorkspaceClient';
-import { getCurrentUser } from '../../lib/supabase/server';
+import { getCurrentUser, createSupabaseServerClient } from '../../lib/supabase/server';
 import { supabaseConfig } from '../../lib/supabase/config';
 
 export const dynamic = 'force-dynamic';
@@ -18,5 +18,13 @@ export default async function Page({ searchParams }) {
     const next = '/app' + (query.toString() ? `?${query}` : '');
     redirect(`/signup?next=${encodeURIComponent(next)}`);
   }
-  return <WorkspaceClient user={{ id: user.id, email: user.email || '' }} />;
+  let profile = null;
+  try {
+    const supabase = await createSupabaseServerClient();
+    if (supabase) {
+      const { data } = await supabase.from('profiles').select('display_name, avatar_url').eq('id', user.id).maybeSingle();
+      profile = data || null;
+    }
+  } catch {}
+  return <WorkspaceClient user={{ id: user.id, email: user.email || '', displayName: profile?.display_name || '', avatarUrl: profile?.avatar_url || '' }} />;
 }

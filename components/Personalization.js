@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DEFAULT_PERSONALIZATION, normalizePersonalization, applyPersonalization, prepareWorkspaceWallpaper } from '../lib/personalization';
+import { prepareAvatar, isSafeAvatarDataUrl } from '../lib/avatar';
+import { getProfile, updateProfile } from '../lib/profile-client';
 import { Check, Close, Settings as SettingsIcon } from '../lib/icons';
 import { freshBadges, clearBadge } from '../lib/newbadge';
 import NotificationSettings from './NotificationSettings';
@@ -96,6 +98,14 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [profile, setProfile] = useState(null);
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileSaved, setProfileSaved] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [avatarPreview, setAvatarPreview] = useState('');
+  const avatarInput = useRef(null);
 
   useEffect(() => {
     let saved = null;
@@ -147,6 +157,24 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
   }, [prefs, ready, onBackgroundEffectChange]);
 
   useEffect(() => () => toastTimers.current.forEach(clearTimeout), []);
+
+  useEffect(() => {
+    if (!open || activeTab !== 'account' || profile) return undefined;
+    let active = true;
+    (async () => {
+      try {
+        const data = await getProfile();
+        if (!active || !data) return;
+        setProfile(data);
+        setDisplayName(data.display_name || '');
+        setAvatarUrl(data.avatar_url || '');
+        setAvatarPreview(data.avatar_url || '');
+      } catch (error) {
+        if (active) setProfileError(error instanceof Error ? error.message : 'Your profile could not be loaded.');
+      }
+    })();
+    return () => { active = false; };
+  }, [open, activeTab, profile]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -255,6 +283,49 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
     }
   }
 
+  async function saveProfile(patch) {
+    setProfileBusy(true);
+    setProfileError('');
+    setProfileSaved('');
+    try {
+      const updated = await updateProfile(patch);
+      if (updated) {
+        setProfile(updated);
+        setDisplayName(updated.display_name || '');
+        setAvatarUrl(updated.avatar_url || '');
+        setAvatarPreview(updated.avatar_url || '');
+      }
+      setProfileSaved('Saved.');
+      window.dispatchEvent(new CustomEvent('synth:profile-updated', { detail: {
+        avatarUrl: (updated && updated.avatar_url) || (patch.avatarUrl !== undefined ? patch.avatarUrl : avatarUrl),
+        displayName: (updated && updated.display_name) || (patch.displayName !== undefined ? patch.displayName : displayName),
+      } }));
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : 'Your profile could not be saved.');
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  async function handleAvatarFile(event) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setProfileBusy(true);
+    setProfileError('');
+    try {
+      const dataUrl = await prepareAvatar(file);
+      setAvatarPreview(dataUrl);
+      await saveProfile({ avatarUrl: dataUrl });
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : 'That image could not be prepared.');
+      setAvatarPreview(avatarUrl);
+    } finally {
+      setProfileBusy(false);
+      input.value = '';
+    }
+  }
+
   function markIntegrationsSeen() {
     setIntegrationsNew(false);
     try { localStorage.setItem(INTEGRATIONS_SEEN_KEY, '1'); } catch {}
@@ -359,6 +430,34 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
                 <IntegrationsSettings notice={integrationNotice} onOpenPanel={openIntegrationPanel} />
               </div>
               <div id="settings-panel-account" role="tabpanel" aria-labelledby="settings-tab-account" tabIndex={0} hidden={activeTab !== 'account'}>
+                <section className="pref-section">
+                  <div className="pref-heading"><div><h3>Profile</h3><p>Your name and picture. The picture is resized to fit every screen.</p></div></div>
+                  <div className="profile-card">
+                    <div className="profile-avatar-preview" aria-label="Profile picture preview">
+                      {avatarPreview ? <img src={avatarPreview} alt="" /> : <span>{(displayName || profile?.email || 'S').charAt(0).toUpperCase()}</span>}
+                    </div>
+                    <div className="profile-fields">
+                      <label className="profile-field"><span>Display name</span>
+                        <input type="text" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Your name" maxLength={80} />
+                      </label>
+                      <label className="profile-field"><span>Email</span>
+                        <input type="email" value={profile?.email || ''} readOnly />
+                      </label>
+                      <div className="profile-actions">
+                        <input ref={avatarInput} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleAvatarFile} hidden aria-label="Choose a profile picture" />
+                        <button type="button" className="settings-wallpaper-button" onClick={() => avatarInput.current?.click()} disabled={profileBusy}>
+                          {profileBusy ? 'Preparing…' : avatarPreview ? 'Change picture' : 'Choose picture'}
+                        </button>
+                        {avatarPreview && <button type="button" className="settings-wallpaper-remove" onClick={() => { setAvatarPreview(''); void saveProfile({ avatarUrl: '' }); }} disabled={profileBusy}>Remove</button>}
+                        <button type="button" className="primary" onClick={() => void saveProfile({ displayName, avatarUrl: avatarPreview })} disabled={profileBusy}>
+                          {profileBusy ? 'Saving…' : 'Save profile'}
+                        </button>
+                      </div>
+                      {profileError && <p className="settings-wallpaper-error" role="alert">{profileError}</p>}
+                      {profileSaved && !profileError && <p className="muted">{profileSaved}</p>}
+                    </div>
+                  </div>
+                </section>
                 <section className="pref-section danger-zone">
                   <div className="pref-heading"><div><h3>Danger zone</h3><p>These actions are permanent and cannot be undone.</p></div></div>
                   <div className="danger-zone-card">

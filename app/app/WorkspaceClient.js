@@ -10,10 +10,13 @@ import MaintenanceBanner from '../../components/MaintenanceBanner';
 import NotificationManager from '../../components/NotificationManager';
 import WorkspaceBackground from '../../components/WorkspaceBackground';
 import { listSaved, loadSaved, deleteSaved, updateSaved } from '../../lib/saved-client';
+import { getProfile } from '../../lib/profile-client';
 
 const PIN_KEY = 'synth-sidebar-pinned';
 
 export default function WorkspaceClient({ user }) {
+  const [profileAvatar, setProfileAvatar] = useState(user?.avatarUrl || '');
+  const [profileName, setProfileName] = useState(user?.displayName || '');
   const [tab, setTab] = useState('chat');
   const [seed, setSeed] = useState({ tab: '', q: '' });
   const [pinned, setPinned] = useState(false);   // desktop: locked open
@@ -40,6 +43,25 @@ export default function WorkspaceClient({ user }) {
     try { setSavedProjects(await listSaved('projects')); } catch {}
   }, []);
   useEffect(() => { void refreshChats(); void refreshProjects(); }, [refreshChats, refreshProjects]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const profile = await getProfile();
+        if (!active || !profile) return;
+        setProfileAvatar(profile.avatar_url || '');
+        setProfileName(profile.display_name || '');
+      } catch {}
+    })();
+    const onUpdate = (event) => {
+      const detail = event?.detail || {};
+      if (Object.prototype.hasOwnProperty.call(detail, 'avatarUrl')) setProfileAvatar(detail.avatarUrl || '');
+      if (Object.prototype.hasOwnProperty.call(detail, 'displayName')) setProfileName(detail.displayName || '');
+    };
+    window.addEventListener('synth:profile-updated', onUpdate);
+    return () => { active = false; window.removeEventListener('synth:profile-updated', onUpdate); };
+  }, []);
 
   // Landing prompt hand-off: /app?tab=build&q=...
   useEffect(() => {
@@ -213,6 +235,9 @@ export default function WorkspaceClient({ user }) {
           <img className="topmark" src="/logo-mark.png" alt="" />
           <div className="topttl"><h1 className="toptitle">{title}</h1>{tab === 'build' && <span className="topsub">Think. Build. Evolve.</span>}</div>
           <button className="iconbtn topsearch" onClick={() => setSearchOpen(true)} aria-label="Search workspace" title="Search workspace"><Search /></button>
+          <button className="iconbtn topavatar" onClick={() => openSettings('account')} aria-label="Open profile information" title="Profile">
+            {profileAvatar ? <img className="top-avatar-img" src={profileAvatar} alt="" /> : <span className="top-avatar-initial">{(profileName || user?.email || 'S').charAt(0).toUpperCase()}</span>}
+          </button>
         </header>
         <MaintenanceBanner />
         {tab === 'chat' && <CapabilityBanner variant="assistant" />}

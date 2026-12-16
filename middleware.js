@@ -18,6 +18,7 @@ const PROTECTED_API = [
   '/api/chats',
   '/api/projects',
   '/api/account',
+  '/api/profile',
 ];
 
 function isProtectedApi(pathname) {
@@ -61,6 +62,7 @@ export async function middleware(request) {
 }
 
 export const config = {
+  runtime: 'nodejs',
   matcher: [
     '/app/:path*',
     '/login',
@@ -81,5 +83,6 @@ export const config = {
     '/api/chats/:path*',
     '/api/projects/:path*',
     '/api/account/:path*',
+    '/api/profile/:path*',
   ],
 };
