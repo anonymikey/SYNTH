@@ -9,6 +9,7 @@ export async function GET(request) {
   if (blocked) return blocked;
   const auth = await authSaved(request);
   if (auth.response) return auth.response;
+  try { await auth.supabase.rpc('touch_profile', { p_mode: 'account' }); } catch {}
   return send(auth.route, { ok: true, userId: auth.user.id });
 }
 

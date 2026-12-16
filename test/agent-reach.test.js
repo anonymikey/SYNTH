@@ -132,6 +132,7 @@ test('Vercel keeps Next.js public, the Python service private, and the learning 
   assert.deepEqual(config.crons, [
     { path: '/api/cron/learn', schedule: '0 3 * * *' },
     { path: '/api/cron/updates', schedule: '0 9 * * *' },
+    { path: '/api/cron/accounts', schedule: '0 4 * * *' },
   ]);
   assert.equal(config.services.synth_frontend.root, '.');
   assert.equal(config.services.synth_frontend.framework, 'nextjs');

@@ -22,6 +22,7 @@ const STUDIO_SECTIONS = [
   ['routing', 'Routing diagnostics', 'Real request outcomes and fallbacks'],
   ['activity', 'Recent activity', 'Logged interactions and feedback'],
   ['maintenance', 'Maintenance', 'Block visitors while you work'],
+  ['accounts', 'Accounts & idle deletion', 'Active users, agent usage and idle-account cleanup'],
 ];
 
 function StudioSection({ id, title, description, active, onSelect, children }) {
@@ -231,6 +232,161 @@ function MailSection({ active }) {
           ))}</tbody>
         </table></div>
       )}
+    </section>
+  );
+}
+
+function AccountsSection({ active }) {
+  const [data, setData] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState('');
+  const [settings, setSettings] = useState(null);
+  const [draft, setDraft] = useState({ idleDays: 90, warningGraceDays: 14, idleEmailSubject: '', idleEmailBody: '' });
+  const [testTo, setTestTo] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const response = await fetch('/api/admin/accounts', { cache: 'no-store' });
+      if (response.status === 401) { setError('Sign in again to manage accounts.'); return; }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Accounts are unavailable.');
+      setData(result);
+      setSettings(result.settings || null);
+      setDraft((current) => ({
+        idleDays: result.settings?.idleDays ?? current.idleDays,
+        warningGraceDays: result.settings?.warningGraceDays ?? current.warningGraceDays,
+        idleEmailSubject: result.settings?.idleEmailSubject ?? current.idleEmailSubject,
+        idleEmailBody: result.settings?.idleEmailBody ?? current.idleEmailBody,
+      }));
+      setError('');
+    } catch (failure) {
+      setError(safeFrontendText(failure.message || failure));
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => { if (active && !loaded) load(); }, [active, loaded, load]);
+
+  async function saveSettings() {
+    if (busy) return;
+    setBusy('save'); setStatus('');
+    try {
+      const response = await fetch('/api/admin/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save-settings', settings: draft }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Could not save settings.');
+      setSettings(result.settings);
+      setDraft(result.settings);
+      setStatus('Account settings saved.');
+      load();
+    } catch (failure) {
+      setStatus(`Save failed: ${safeFrontendText(failure.message || failure)}`);
+    } finally { setBusy(''); }
+  }
+
+  async function runCheck() {
+    if (busy) return;
+    setBusy('check'); setStatus('');
+    try {
+      const response = await fetch('/api/admin/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'run-idle-check' }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Idle check failed.');
+      setStatus(`Idle check done: warned ${result.warned}, deleted ${result.deleted}, skipped ${result.skipped} of ${result.total}.`);
+      load();
+    } catch (failure) {
+      setStatus(`Check failed: ${safeFrontendText(failure.message || failure)}`);
+    } finally { setBusy(''); }
+  }
+
+  async function sendTest(event) {
+    event.preventDefault();
+    const to = testTo.trim();
+    if (!to || busy) return;
+    setBusy('test'); setStatus('');
+    try {
+      const response = await fetch('/api/admin/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'send-test-warning', to }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Test email failed.');
+      setStatus('Test warning email sent.');
+    } catch (failure) {
+      setStatus(`Test failed: ${safeFrontendText(failure.message || failure)}`);
+    } finally { setBusy(''); }
+  }
+
+  async function deleteUser(id) {
+    if (!id || busy) return;
+    if (!window.confirm('Delete this user account permanently? This removes their saved chats and projects.')) return;
+    setBusy(id); setStatus('');
+    try {
+      const response = await fetch('/api/admin/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete-user', id }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Could not delete user.');
+      setStatus('User deleted.');
+      load();
+    } catch (failure) {
+      setStatus(`Delete failed: ${safeFrontendText(failure.message || failure)}`);
+    } finally { setBusy(''); }
+  }
+
+  if (!loaded && active) return <section><p className="empty">Loading accounts…</p></section>;
+  if (error) return <section><p className="err">{error}</p></section>;
+  if (!data) return <section><p className="empty">Open this section to load accounts.</p></section>;
+
+  const stats = data.stats || {};
+  return (
+    <section className="admin-accounts">
+      <h2>Accounts &amp; idle deletion</h2>
+      <div className="stats">
+        <div><b>{stats.total ?? 0}</b>total users</div>
+        <div><b>{stats.active7 ?? 0}</b>active in 7 days</div>
+        <div><b>{stats.active30 ?? 0}</b>active in 30 days</div>
+        <div><b>{stats.usedAgent ?? 0}</b>used a SYNTH agent</div>
+        <div><b>{stats.neverUsed ?? 0}</b>never used an agent</div>
+        <div><b>{stats.warned ?? 0}</b>warned (pending)</div>
+        <div><b>{stats.pendingDeletion ?? 0}</b>scheduled for deletion</div>
+      </div>
+
+      <h3>Idle deletion settings</h3>
+      <div className="row" style={{ gap: '12px', flexWrap: 'wrap' }}>
+        <label>Idle days before warning <input type="number" min="1" max="3650" value={draft.idleDays} onChange={(e) => setDraft({ ...draft, idleDays: e.target.value })} /></label>
+        <label>Grace days before deletion <input type="number" min="1" max="90" value={draft.warningGraceDays} onChange={(e) => setDraft({ ...draft, warningGraceDays: e.target.value })} /></label>
+      </div>
+      <label style={{ display: 'block', marginTop: '8px' }}>Warning email subject <input style={{ width: '100%' }} value={draft.idleEmailSubject} onChange={(e) => setDraft({ ...draft, idleEmailSubject: e.target.value })} /></label>
+      <label style={{ display: 'block', marginTop: '8px' }}>Warning email body (placeholders: {'{idleDays}'}, {'{deletionDate}'}, {'{siteUrl}'}, {'{email}'})
+        <textarea rows={8} style={{ width: '100%' }} value={draft.idleEmailBody} onChange={(e) => setDraft({ ...draft, idleEmailBody: e.target.value })} />
+      </label>
+      <div className="row" style={{ marginTop: '8px' }}>
+        <button className="primary" type="button" onClick={saveSettings} disabled={!!busy}>{busy === 'save' ? 'Saving…' : 'Save settings'}</button>
+        <button type="button" onClick={runCheck} disabled={!!busy}>{busy === 'check' ? 'Running…' : 'Run idle check now'}</button>
+      </div>
+
+      <h3>Send test warning email</h3>
+      <form className="row" onSubmit={sendTest}>
+        <input type="email" placeholder="you@example.com" value={testTo} onChange={(e) => setTestTo(e.target.value)} />
+        <button className="primary" type="button" onClick={sendTest} disabled={!!busy || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testTo.trim())}>{busy === 'test' ? 'Sending…' : 'Send test'}</button>
+      </form>
+
+      <h3>Users</h3>
+      {data.profiles.length === 0 ? <p className="empty">No users yet.</p> : (
+        <div className="scroll"><table>
+          <thead><tr><th>Email</th><th>Created</th><th>Last active</th><th>Chats</th><th>Builds</th><th>Interactions</th><th>Status</th><th /></tr></thead>
+          <tbody>{data.profiles.map((p) => (
+            <tr key={p.id}>
+              <td>{p.email || '—'}</td>
+              <td>{p.created_at ? new Date(p.created_at).toLocaleDateString() : '—'}</td>
+              <td>{p.last_active_at ? new Date(p.last_active_at).toLocaleDateString() : 'never'}</td>
+              <td>{p.chat_count}</td>
+              <td>{p.build_count}</td>
+              <td>{p.interactions_count}</td>
+              <td>{p.scheduled_deletion_at ? 'deleting ' + new Date(p.scheduled_deletion_at).toLocaleDateString() : (p.warned_at ? 'warned' : 'active')}</td>
+              <td><button className="sm" disabled={!!busy} onClick={() => deleteUser(p.id)}>Delete</button></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+      <p className={/failed/i.test(status) ? 'err' : 'note'} role="status" aria-live="polite">{status}</p>
     </section>
   );
 }
@@ -612,6 +768,10 @@ export default function Admin() {
           ))}</tbody>
         </table></div>
       </section>
+      </StudioSection>
+
+      <StudioSection id="accounts" title="Accounts & idle deletion" description="Active users, agent usage and idle-account cleanup" active={activeSection === 'accounts'} onSelect={() => selectSection('accounts')}>
+        <AccountsSection active={activeSection === 'accounts'} />
       </StudioSection>
 
       <StudioSection id="maintenance" title="Maintenance mode" description="Pause the site for visitors while you work" active={activeSection === 'maintenance'} onSelect={() => selectSection('maintenance')}>

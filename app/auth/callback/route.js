@@ -30,6 +30,7 @@ export async function GET(request) {
   }
 
   if (result?.error) return route.apply(redirectTo(request, '/login?error=link'));
+  try { await route.supabase.rpc('touch_profile', { p_mode: 'signin' }); } catch {}
   let target = next;
   if (type === 'recovery' && !next.startsWith('/reset')) {
     target = `/reset?step=password&next=${encodeURIComponent(next)}`;
