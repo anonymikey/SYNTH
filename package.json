@@ -7,7 +7,7 @@
     "dev": "next dev",
     "prebuild": "node scripts/copy-esbuild-wasm.js",
     "build": "next build",
-    "test": "node --experimental-default-type=module --test test/*.test.js",
+    "test": "node --test test/*.test.js",
     "start": "next start"
   },
   "dependencies": {

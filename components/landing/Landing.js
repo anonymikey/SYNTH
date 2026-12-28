@@ -7,6 +7,7 @@ import { Reveal, ShinyText, CountUp, Marquee, Wordmark, Card } from './bits';
 import { Flow, EvolveLoop, DemoWindow, MockBuilder, MockVision, MockFallback, MockLearn, MockAdmin, MockDevices } from './visuals';
 import { Globe, Build, Phone, Chat, Flask, Arrow, Menu, Close } from '../../lib/icons';
 import CapabilityBanner from '../CapabilityBanner';
+import SignupForm from '../auth/SignupForm';
 import { GitHubUpdateVideoPlayer } from '../GitHubUpdateVideo';
 import { updates, formatDate } from '../../app/dev-updates/data';
 
@@ -30,7 +31,7 @@ const FAQ = [
   ['Will SYNTH remember my appearance settings?', 'Yes. Theme, accent, typography, text size, chat appearance and any custom workspace background image are saved in local storage in this browser only. Images are resized locally and are not uploaded.'],
 ];
 
-export default function Landing() {
+export default function Landing({ supabaseUrl, supabaseKey }) {
   const root = useRef(null), box = useRef(null);
   const router = useRouter();
   const [scrolled, setScrolled] = useState(false);
@@ -75,6 +76,7 @@ export default function Landing() {
         <Link href="/" className="logo"><img src="/logo-mark.png" alt="" /><span>SYNTH</span></Link>
         <nav className="links" aria-label="Main">{NAV.map(([n, h]) => <a key={n} href={h} onClick={() => setMenu(false)}>{n}</a>)}<Link href="/dev-updates" onClick={() => setMenu(false)}>Dev updates</Link></nav>
         <div className="navcta">
+          <Link href="#signup" className="navlink">Create free account</Link>
           <Link href="/login" className="navlink">Log in</Link>
           <Link href="/app" className="btn solid">Open workspace</Link>
           <button className="menubtn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <Close /> : <Menu />}</button>
@@ -108,6 +110,7 @@ export default function Landing() {
           <Reveal delay={320}>
             <div className="tiles">{TILES.map((t) => <button key={t.k} className={'tile' + ((t.k === 'ask') === (mode === 'ask') && text === t.p ? ' on' : '')} onClick={() => pick(t)}><span><t.I width="26" height="26" /></span>{t.t}</button>)}</div>
             <p className="from">or start from <Link href="/app?tab=build" className="pillink">A screenshot</Link><Link href="/app?tab=build" className="pillink">A blank page</Link><Link href="/app?tab=chat" className="pillink">A question</Link></p>
+            <p className="from">New here? <Link href="#signup" className="pillink">Create a free account</Link></p>
           </Reveal>
         </div>
       </section>
@@ -232,6 +235,17 @@ export default function Landing() {
         {FAQ.map(([q, a], i) => (
           <Reveal key={q} delay={i * 60}><details className="faq"><summary>{q}</summary><p>{a}</p></details></Reveal>
         ))}
+      </section>
+
+      {/* FREE ACCOUNT */}
+      <section className="sec" id="signup">
+        <Reveal><h2 className="center">Create your free SYNTH account</h2></Reveal>
+        <Reveal delay={100}><p className="lead center">Start with your email, or use Google or GitHub. A short code confirms your email, then the workspace opens.</p></Reveal>
+        <Reveal delay={200} variant="scale">
+          {supabaseUrl && supabaseKey
+            ? <SignupForm supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} next="/app" />
+            : <p className="lead center">Accounts are not configured yet.</p>}
+        </Reveal>
       </section>
 
       {/* CTA */}

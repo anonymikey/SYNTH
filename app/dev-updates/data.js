@@ -12,6 +12,28 @@ export function getUpdate(slug) {
 
 export const updates = [
     {
+        slug: 'free-accounts-and-agent-workspace',
+        date: '2026-12-28',
+        title: 'Hyperdrive account portal and a stronger agent workspace',
+        summary: 'Spin up a free SYNTH account straight from the landing page, and let SYNTH wield more tools in one answer for deeper research.',
+        content: [
+            'The landing page now has a Hyperdrive sign-up portal.',
+            'SYNTH ASSISTANT can now use up to five tools per answer and run several together.',
+            'The updates website and all pages were checked and kept up to date.'
+        ],
+        details: [
+            'The landing page now includes a Hyperdrive sign-up portal. You can spin up an account with email, Google or GitHub without leaving the home page. A short code confirms your email, then the workspace opens.',
+            'SYNTH ASSISTANT now supports up to five tool calls per answer instead of three, and can run independent tools together. This makes research and fact-checking more thorough.',
+            'Dev updates, the status page, contact, unsubscribe and all other public pages were checked and kept up to date.'
+        ],
+        tags: ['New', 'Accounts', 'SYNTH ASSISTANT', 'Tools'],
+        status: 'shipped',
+        published: true,
+        video: null,
+        poster: null,
+        videoLabel: null
+    },
+    {
         slug: 'connections',
         date: '2026-12-11',
         title: 'Connections: owner-approved MCP servers, OAuth with PKCE, read-only',
