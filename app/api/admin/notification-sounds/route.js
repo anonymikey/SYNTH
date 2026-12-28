@@ -1,4 +1,4 @@
-import { isAdmin } from '../../../../lib/auth';
+import { isAdmin } from '../../../../lib/auth.js';
 import { getMeta, setMeta, persistent } from '../../../../lib/db';
 import { DEFAULT_NOTIFICATION_SOUND_DEFAULTS, NOTIFICATION_SOUND_IDS, normalizeNotificationSoundDefaults } from '../../../../lib/notifications';
 
@@ -7,7 +7,7 @@ export const maxDuration = 10;
 const allowed = new Set(NOTIFICATION_SOUND_IDS);
 
 export async function POST(request) {
-  if (!(await isAdmin())) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!(await isAdmin(request))) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   if (!persistent) return Response.json({ error: 'Persistent storage is unavailable.' }, { status: 503 });
   const contentLength = Number(request.headers.get('content-length') || 0);
   if (contentLength > 1024) return Response.json({ error: 'Invalid settings' }, { status: 413 });

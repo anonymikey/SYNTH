@@ -1,13 +1,13 @@
-import { isAdmin } from '../../../lib/auth';
+import { isAdmin, ownerConfigured } from '../../../lib/auth.js';
 import { maintenanceApiBlock } from '../../../lib/maintenance.js';
-import { persistent } from '../../../lib/db';
-import { clearConsent, deleteAccount, deleteConnection, getAccount, getConnection, listAccounts, listConnectionAudit, listConnections, listConsents, logConnectionCall, publicConnection, saveConnection, setConnectionKilled, setConsent } from '../../../lib/connection-store';
-import { isReadTool } from '../../../lib/connections';
-import { listMcpTools } from '../../../lib/mcp-client';
-import { allowConnectionRequest } from '../../../lib/skills-rate';
-import { readSkillsUser, requestOriginOk, skillsCookie, skillOwners } from '../../../lib/skills-identity';
-import { openToken, tokensReady } from '../../../lib/token-vault';
-import { revokeToken } from '../../../lib/oauth-pkce';
+import { persistent } from '../../../lib/db.js';
+import { clearConsent, deleteAccount, deleteConnection, getAccount, getConnection, listAccounts, listConnectionAudit, listConnections, listConsents, logConnectionCall, publicConnection, saveConnection, setConnectionKilled, setConsent } from '../../../lib/connection-store.js';
+import { isReadTool } from '../../../lib/connections.js';
+import { listMcpTools } from '../../../lib/mcp-client.js';
+import { allowConnectionRequest } from '../../../lib/skills-rate.js';
+import { readSkillsUser, requestOriginOk, skillsCookie, skillOwners, workspaceConfigured } from '../../../lib/skills-identity.js';
+import { openToken, tokensReady } from '../../../lib/token-vault.js';
+import { revokeToken } from '../../../lib/oauth-pkce.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,11 +36,11 @@ export async function GET(request) {
     const gate = await allowConnectionRequest(owners.user, 'read');
     if (!gate.ok) return tooMany(gate, owners.cookie);
     const [connections, accounts, consents] = await Promise.all([
-      listConnections(owners.workspace),
+      workspaceConfigured() ? listConnections(owners.workspace) : Promise.resolve([]),
       listAccounts(owners.user),
       listConsents(owners.user),
     ]);
-    const owner = (await isAdmin());
+    const owner = (await isAdmin(request));
     return reply({
       ok: true,
       connections: connections.map(publicConnection),
@@ -48,6 +48,7 @@ export async function GET(request) {
       consents,
       audit: owner ? await listConnectionAudit(40) : [],
       canManageWorkspace: owner,
+      ownerConfigured: ownerConfigured(),
       persistent,
       // Without a server key no sign-in token can be stored, so OAuth connections cannot be used.
       tokensReady: tokensReady(),
@@ -146,7 +147,7 @@ export async function POST(request) {
   }
 
   // Registry changes belong to the workspace owner only.
-  if (!(await isAdmin())) return reply({ ok: false, error: OWNER_ONLY }, 403);
+  if (!(await isAdmin(request))) return reply({ ok: false, error: OWNER_ONLY }, 403);
   const gate = await allowConnectionRequest(owners.user, 'write');
   if (!gate.ok) return tooMany(gate, owners.cookie);
 
@@ -171,7 +172,7 @@ export async function DELETE(request) {
   const __maint = await maintenanceApiBlock('/api/connections', request ?? null);
   if (__maint) return __maint;
   if (!requestOriginOk(request)) return reply({ ok: false, error: CROSS_SITE }, 403);
-  if (!(await isAdmin())) return reply({ ok: false, error: OWNER_ONLY }, 403);
+  if (!(await isAdmin(request))) return reply({ ok: false, error: OWNER_ONLY }, 403);
   const owners = ownersFor(request);
   const gate = await allowConnectionRequest(owners.user, 'write');
   if (!gate.ok) return tooMany(gate, owners.cookie);

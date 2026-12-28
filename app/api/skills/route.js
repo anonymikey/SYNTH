@@ -1,10 +1,10 @@
-import { isAdmin } from '../../../lib/auth';
+import { isAdmin, ownerConfigured } from '../../../lib/auth.js';
 import { maintenanceApiBlock } from '../../../lib/maintenance.js';
-import { persistent } from '../../../lib/db';
-import { deleteSkill, listSkills, saveSkill } from '../../../lib/skill-store';
-import { SKILL_SCOPES } from '../../../lib/skills';
-import { allowSkillRequest } from '../../../lib/skills-rate';
-import { readSkillsUser, requestOriginOk, skillsCookie, skillOwners } from '../../../lib/skills-identity';
+import { persistent } from '../../../lib/db.js';
+import { deleteSkill, listSkills, saveSkill } from '../../../lib/skill-store.js';
+import { SKILL_SCOPES } from '../../../lib/skills.js';
+import { allowSkillRequest } from '../../../lib/skills-rate.js';
+import { readSkillsUser, requestOriginOk, skillsCookie, skillOwners, workspaceConfigured } from '../../../lib/skills-identity.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,10 +38,10 @@ export async function GET(request) {
     if (!gate.ok) return tooMany(gate, owners.cookie);
     const [personal, workspace] = await Promise.all([
       listSkills('personal', owners.user),
-      listSkills('workspace', owners.workspace),
+      workspaceConfigured() ? listSkills('workspace', owners.workspace) : Promise.resolve([]),
     ]);
     return reply(
-      { ok: true, skills: [...workspace, ...personal], personal, workspace, canManageWorkspace: (await isAdmin()), persistent },
+      { ok: true, skills: [...workspace, ...personal], personal, workspace, canManageWorkspace: (await isAdmin(request)), ownerConfigured: ownerConfigured(), persistent },
       200,
       owners.cookie,
     );
@@ -59,8 +59,10 @@ export async function POST(request) {
   if (raw.length > MAX_BODY) return reply({ ok: false, error: 'That skill is too large.' }, 413);
   let body;
   try { body = JSON.parse(raw || '{}'); } catch { return reply({ ok: false, error: 'The skill data is not valid JSON.' }, 400); }
-  const scope = SKILL_SCOPES.includes(body?.scope) ? body.scope : 'personal';
-  if (scope === 'workspace' && !(await isAdmin())) {
+  const topLevel = SKILL_SCOPES.includes(body?.scope) ? body.scope : null;
+  const skillLevel = SKILL_SCOPES.includes(body?.skill?.scope) ? body.skill.scope : null;
+  const scope = (topLevel === 'workspace' || skillLevel === 'workspace') ? 'workspace' : 'personal';
+  if (scope === 'workspace' && !(await isAdmin(request))) {
     return reply({ ok: false, error: 'Only the workspace owner can change a workspace skill.' }, 403);
   }
   const owners = ownersFor(request);
@@ -92,7 +94,7 @@ export async function DELETE(request) {
   const id = url.searchParams.get('id') || '';
   const asked = url.searchParams.get('scope') || 'personal';
   const scope = SKILL_SCOPES.includes(asked) ? asked : 'personal';
-  if (scope === 'workspace' && !(await isAdmin())) {
+  if (scope === 'workspace' && !(await isAdmin(request))) {
     return reply({ ok: false, error: 'Only the workspace owner can change a workspace skill.' }, 403);
   }
   const owners = ownersFor(request);

@@ -1,4 +1,4 @@
-import { isAdmin } from '../../../../lib/auth';
+import { isAdmin } from '../../../../lib/auth.js';
 import { emailConfigured, fromAddress, updateFrom, contactInbox, sendBulk, sendEmail } from '../../../../lib/email';
 import { listSubscribers, validEmail } from '../../../../lib/subscribers';
 import { announcementEmail, contactEmail, statusEmail, updateEmail } from '../../../../lib/email-templates';
@@ -23,8 +23,8 @@ const SAMPLE_CONTACT = {
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-export async function GET() {
-  if (!(await isAdmin())) return Response.json({ error: 'auth' }, { status: 401 });
+export async function GET(request) {
+  if (!(await isAdmin(request))) return Response.json({ error: 'auth' }, { status: 401 });
   const subscribers = await listSubscribers();
   return Response.json({
     configured: emailConfigured(),
@@ -42,7 +42,7 @@ export async function GET() {
 }
 
 export async function POST(req) {
-  if (!(await isAdmin())) return Response.json({ error: 'auth' }, { status: 401 });
+  if (!(await isAdmin(req))) return Response.json({ error: 'auth' }, { status: 401 });
   if (!emailConfigured()) return Response.json({ error: 'Add RESEND_API_KEY and RESEND_FROM before sending email.' }, { status: 503 });
   const body = await req.json().catch(() => ({}));
   const action = body.action;

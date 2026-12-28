@@ -259,10 +259,13 @@ await check('Admin routes return 401 without the owner cookie', async () => {
 await check('A workspace-scope write returns 403 without the owner cookie', async () => {
   const result = await request(otherJar, '/api/skills', {
     method: 'POST',
-    body: { skill: skillDraft({ name: `smoke-workspace-${STAMP}`, scope: 'workspace' }) },
+    body: { scope: 'workspace', skill: skillDraft({ name: `smoke-workspace-${STAMP}`, scope: 'workspace' }) },
   });
-  if (result.status !== 403) return fail(`got ${serverReason(result)}, not 403`);
-  if (result.json?.skill?.id) madeSkills.push({ id: result.json.skill.id, scope: 'workspace', jar: ownerJar });
+  if (result.json?.skill?.id) madeSkills.push({ id: result.json.skill.id, scope: result.json.skill.scope || 'workspace', jar: otherJar });
+  if (result.status !== 403) {
+    console.log('  response JSON:', JSON.stringify(result.json));
+    return fail(`got ${serverReason(result)}, not 403`);
+  }
   return ok('403');
 });
 
@@ -310,6 +313,7 @@ await check('A design system with a url(...) colour returns 400', async () => {
 // Clean up everything the script made. A failed delete is reported, never hidden.
 async function cleanup() {
   const leftovers = [];
+  await loginOwner().catch(() => {});
   const remove = async (path, label, jar) => {
     const result = await request(jar, path, { method: 'DELETE' });
     if (result.status !== 200 && result.status !== 404) leftovers.push(`${label}: ${serverReason(result)}`);

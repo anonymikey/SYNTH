@@ -8,7 +8,7 @@ import Markdown from './Markdown';
 
 const blankSkill = () => ({ id: '', name: '', description: '', instructions: '', scope: 'personal', enabled: true, version: 1 });
 
-export default function SkillsSettings({ open, onClose, skills = [], canManageWorkspace = false, persistent = true, loading = false, onReload }) {
+export default function SkillsSettings({ open, onClose, skills = [], canManageWorkspace = false, ownerConfigured = true, persistent = true, loading = false, onReload }) {
   const dialogRef = useRef(null);
   const importRef = useRef(null);
   const closeRef = useRef(onClose);
@@ -129,6 +129,7 @@ export default function SkillsSettings({ open, onClose, skills = [], canManageWo
 
         <div className="builder-settings-content skills-content">
           {persistent === false && <p className="skills-warning" role="status">Skills stay in memory only. Skills won’t survive a restart; configure persistent storage.</p>}
+          {!ownerConfigured && <p className="skills-warning" role="status">Workspace owner is not configured. Set ADMIN_PASSWORD and SYNTH_WORKSPACE_ID on the server to enable workspace skills.</p>}
           {problem && <p className="skills-alert" role="alert">{problem}</p>}
           {note && <p className="skills-note" role="status">{note}</p>}
 

@@ -190,7 +190,7 @@ test('the skills UI lists, creates, edits, imports, exports, toggles and preview
 
 test('the skills API keeps instructions on the server and lets only the owner write a workspace skill', () => {
   assert.match(route, /export const dynamic = 'force-dynamic';/);
-  assert.match(route, /if \(scope === 'workspace' && !\(await isAdmin\(\)\)\)/);
+  assert.match(route, /if \(scope === 'workspace' && !\(await isAdmin\(request\)\)\)/);
   assert.equal((route.match(/Only the workspace owner can change a workspace skill\./g) || []).length, 2, 'both the write and the delete are guarded');
   assert.match(route, /Set-Cookie/);
   assert.match(route, /const MAX_BODY = 60000;/);
@@ -280,5 +280,5 @@ test('the browser identity is an opaque id and the workspace comes from the owne
   assert.equal(readSkillsUser({}), '');
   assert.match(skillsCookie(id), /HttpOnly/);
   assert.match(skillsCookie(id), /SameSite=Lax/, 'a cookie is not sent on a cross-site form post');
-  assert.ok(workspaceId().length > 0);
+  assert.equal(workspaceId(), String(process.env.SYNTH_WORKSPACE_ID || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64));
 });

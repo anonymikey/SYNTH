@@ -62,6 +62,7 @@ export default function ConnectionsSettings({
   audit = [],
   consents = [],
   canManageWorkspace = false,
+  ownerConfigured = true,
   tokensReady = true,
   persistent = true,
   loading = false,
@@ -554,6 +555,7 @@ export default function ConnectionsSettings({
         <div className="builder-settings-content skills-content">
           {persistent === false && <p className="skills-warning" role="status">Connections stay in memory only. They won’t survive a restart; configure persistent storage.</p>}
           {tokensReady === false && <p className="skills-warning" role="status">No server token key is set. A sign-in cannot be stored, so OAuth connections cannot be used. The owner must set SYNTH_TOKEN_KEY on the server.</p>}
+          {!ownerConfigured && <p className="skills-warning" role="status">Workspace owner is not configured. Set ADMIN_PASSWORD and SYNTH_WORKSPACE_ID on the server to enable workspace connections.</p>}
           {problem && <p className="skills-alert" role="alert">{problem}</p>}
           {note && <p className="skills-note" role="status">{note}</p>}
 
