@@ -7,6 +7,7 @@ alter table public.profiles
 
 -- Keep avatar payloads bounded at the database level as well.
 alter table public.profiles
+  drop constraint if exists profiles_avatar_url_length,
   add constraint profiles_avatar_url_length check (avatar_url is null or char_length(avatar_url) <= 300000);
 
 -- Allow users to update their own profile fields (already covered by profiles_update_own).
