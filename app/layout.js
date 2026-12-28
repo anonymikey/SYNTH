@@ -3,6 +3,7 @@ import '../components/Antigravity.css';
 import { Sora, Inter } from 'next/font/google';
 import { activeMaintenanceForVisitor } from '../lib/maintenance.js';
 import { renderMaintenanceHtml } from '../lib/maintenance-config.js';
+import { isOwnerSession } from '../lib/auth.js';
 
 const head = Sora({ subsets: ['latin'], variable: '--font-head', display: 'swap' });
 const body = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
@@ -13,8 +14,11 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export default async function RootLayout({ children }) {
+  // The owner keeps full access while maintenance is on.
+  let owner = false;
+  try { owner = await isOwnerSession(); } catch { owner = false; }
   // Fail open: a store problem returns the off default and children render.
-  const active = await activeMaintenanceForVisitor().catch(() => null);
+  const active = await activeMaintenanceForVisitor(owner).catch(() => null);
   if (active) {
     return (
       <html lang="en" className={`${head.variable} ${body.variable}`}><body>

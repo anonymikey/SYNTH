@@ -1,4 +1,4 @@
-import { isAdmin, adminConfigured } from '../../../../lib/auth.js';
+import { isOwnerSession, adminConfigured } from '../../../../lib/auth.js';
 import { persistent, addEvent } from '../../../../lib/db.js';
 import { loadStoredSetting, saveStoredSetting, validateSave, normalizeSetting, publicPayload, allowMaintenanceSave, stateAt, upcomingStart, forceOff } from '../../../../lib/maintenance.js';
 import { hasSameOrigin } from '../../../../lib/github-route.js';
@@ -33,7 +33,7 @@ function view(setting) {
 
 export async function GET(request) {
   if (!adminConfigured()) return Response.json({ ok: false, error: NOT_CONFIGURED }, { status: 503, headers: NO_CACHE });
-  if (!await isAdmin(request)) return Response.json({ ok: false, error: OWNER_ONLY }, { status: 401, headers: NO_CACHE });
+  if (!await isOwnerSession(request)) return Response.json({ ok: false, error: OWNER_ONLY }, { status: 401, headers: NO_CACHE });
   try {
     const setting = await loadStoredSetting();
     return Response.json({ ok: true, setting: view(setting) }, { headers: NO_CACHE });
@@ -44,7 +44,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   if (!adminConfigured()) return Response.json({ ok: false, error: NOT_CONFIGURED }, { status: 503, headers: NO_CACHE });
-  if (!await isAdmin(request)) return Response.json({ ok: false, error: OWNER_ONLY }, { status: 401, headers: NO_CACHE });
+  if (!await isOwnerSession(request)) return Response.json({ ok: false, error: OWNER_ONLY }, { status: 401, headers: NO_CACHE });
   if (!hasSameOrigin(request)) {
     return Response.json({ ok: false, error: 'This request came from another site. Reload the Admin page and try again.' }, { status: 403, headers: NO_CACHE });
   }

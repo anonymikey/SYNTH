@@ -112,7 +112,7 @@ test('owner cookie: correct HMAC passes, forged fails, missing password fails cl
 });
 
 test('admin route: owner-only, fail-closed without password, origin check, 409, audit without message', () => {
-  assert.match(adminRoute, /isAdmin\(request\)/);
+  assert.match(adminRoute, /isOwnerSession\(request\)/);
   assert.match(adminRoute, /adminConfigured\(\)/);
   assert.match(adminRoute, /hasSameOrigin/);
   assert.match(adminRoute, /status: 409/);
@@ -125,7 +125,8 @@ test('admin route: owner-only, fail-closed without password, origin check, 409, 
   assert.match(guardLib, /Response\.json/);
   assert.match(guardLib, /renderMaintenanceHtml/);
   assert.doesNotMatch(guardLib, /from '\.\/auth\.js'/);
-  assert.match(layout, /activeMaintenanceForVisitor/);
+  assert.match(layout, /isOwnerSession/);
+  assert.match(layout, /activeMaintenanceForVisitor\(owner\)/);
   assert.match(layout, /renderMaintenanceHtml/);
   assert.match(chatRoute, /maintenanceApiBlock/);
 });
