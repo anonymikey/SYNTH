@@ -2722,6 +2722,11 @@ html[data-theme="light"] .int-hub-card,html[data-theme="system"] .int-hub-card{b
 .auth-field input:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,211,238,.14)}
 .auth-submit{width:100%;min-height:46px;font-size:15px}
 .auth-secondary{width:100%;min-height:44px;font-size:14px;color:#dbe6ff;background:rgba(255,255,255,.04)}
+.auth-oauth{display:flex;flex-direction:column;gap:10px}
+.auth-oauth-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;padding:10px 16px;font-size:14.5px;font-weight:600;color:#e9eeff;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:12px;transition:background .18s,border-color .18s,transform .1s}
+.auth-oauth-btn:hover:not(:disabled){background:rgba(255,255,255,.11);border-color:var(--cyan)}
+.auth-oauth-btn:active:not(:disabled){transform:translateY(1px)}
+.auth-oauth-btn svg{width:18px;height:18px;flex:none}
 .auth-error,.auth-notice{margin:0;padding:10px 12px;border-radius:12px;font-size:13.5px;line-height:1.45}
 .auth-error{color:#ffd5dc;background:rgba(255,80,110,.12);border:1px solid rgba(255,100,125,.3)}
 .auth-notice{color:#c8f4ff;background:rgba(34,211,238,.09);border:1px solid rgba(34,211,238,.26)}

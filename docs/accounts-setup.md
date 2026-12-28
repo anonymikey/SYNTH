@@ -105,3 +105,43 @@ Use **Send test email** in Supabase after saving.
 5. On `/login`, press **Forgot password?**. Reset the password with the code and sign in with the new password.
 6. Start a chat or build a project. Wait for the save status to say **Saved**. Reload `/app`. The item appears under **Saved chats** or **Saved projects** in the sidebar.
 7. Open a saved item from the sidebar and check that its messages, files and history return. Sign in as a different user and check that the saved items are not visible.
+
+## 9. Enable Google and GitHub sign-in
+
+The login and signup pages show **Continue with Google** and **Continue with GitHub** above the email form. Both use Supabase OAuth and return through `/auth/callback`.
+
+### Google
+
+1. Open Google Cloud Console → **APIs & Services → Credentials**.
+2. Create an **OAuth client ID** of type **Web application**.
+3. Add an **Authorized redirect URI**:
+   - `https://<project-ref>.supabase.co/auth/v1/callback`
+   - Use the project ref from the Supabase project URL.
+4. Copy the Client ID and Client Secret.
+5. In Supabase → **Authentication → Providers → Google**, enable Google and paste the Client ID and Secret, then **Save**.
+
+### GitHub
+
+1. Open GitHub → **Settings → Developer settings → OAuth Apps → New OAuth App**.
+2. Set **Authorization callback URL** to:
+   - `https://<project-ref>.supabase.co/auth/v1/callback`
+3. Copy the Client ID.
+4. Create a **Client secret** and copy it.
+5. In Supabase → **Authentication → Providers → GitHub**, enable GitHub and paste the Client ID and Secret, then **Save**.
+
+### Supabase redirect URLs
+
+In **Authentication → URL Configuration**, the **Redirect URLs** list must include the app origin and `/auth/callback`, for example:
+
+- `https://synth.anonymiketech.space/auth/callback`
+- `http://localhost:3000/auth/callback`
+- each Vercel preview origin such as `https://synthv0-01-preview.vercel.app/auth/callback`
+
+Do not add the provider callback URL (`https://<project-ref>.supabase.co/auth/v1/callback`) to this list. That URL belongs in Google Cloud and GitHub only.
+
+### Test it
+
+1. Open `/login` and press **Continue with Google**. Choose an account. You should land on `/app`.
+2. Sign out and press **Continue with GitHub**. Authorize the app. You should land on `/app`.
+3. Check that the same flow works from `/signup`.
+4. If the provider is not enabled, the page returns to `/login` with a message that social sign-in did not finish.

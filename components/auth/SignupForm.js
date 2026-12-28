@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { browserSupabase } from '../../lib/supabase/browser';
 import { authErrorMessage, cleanEmail, passwordIssue, validEmail } from '../../lib/supabase/auth-messages';
+import OAuthButtons from './OAuthButtons';
 
 export default function SignupForm({ supabaseUrl, supabaseKey, next, initialEmail = '' }) {
   const router = useRouter();
@@ -73,6 +74,8 @@ export default function SignupForm({ supabaseUrl, supabaseKey, next, initialEmai
         <p>Start with your email. We will send a 6-digit code to confirm it.</p>
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
+      <OAuthButtons supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} next={next} onError={setError} />
+      <div className="auth-divider"><span>or use email</span></div>
       <label className="auth-field">
         <span>Email</span>
         <input

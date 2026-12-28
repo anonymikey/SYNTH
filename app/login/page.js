@@ -11,6 +11,7 @@ function noticeFor(params) {
   if (params?.logged_out === '1') return 'You are signed out. Use your password or email a sign-in code.';
   if (params?.reset === 'success') return 'Your password was updated. Sign in with your new password.';
   if (params?.error === 'link') return 'That email link is invalid or expired. Request a new code and try again.';
+  if (params?.error === 'social') return 'Social sign-in did not finish. Try again, or use your email and password.';
   if (params?.error === 'unavailable') return 'Sign-in is temporarily unavailable. Try again later.';
   return '';
 }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { browserSupabase } from '../../lib/supabase/browser';
 import { authErrorMessage, cleanEmail, validEmail } from '../../lib/supabase/auth-messages';
+import OAuthButtons from './OAuthButtons';
 
 const LONG_BREAK_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -120,6 +121,8 @@ export default function LoginForm({ supabaseUrl, supabaseKey, next, initialEmail
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
       {info && <p className="auth-notice" role="status">{info}</p>}
+      <OAuthButtons supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} next={next} onError={setError} />
+      <div className="auth-divider"><span>or use email</span></div>
       <label className="auth-field">
         <span>Email</span>
         <input
