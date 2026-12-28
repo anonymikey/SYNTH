@@ -13,6 +13,7 @@ const statusRoute = readFileSync(new URL('../app/api/maintenance/status/route.js
 const guardLib = readFileSync(new URL('../lib/maintenance.js', import.meta.url), 'utf8');
 const layout = readFileSync(new URL('../app/layout.js', import.meta.url), 'utf8');
 const chatRoute = readFileSync(new URL('../app/api/chat/route.js', import.meta.url), 'utf8');
+const loginRoute = readFileSync(new URL('../app/api/admin/login/route.js', import.meta.url), 'utf8');
 
 const on = { mode: 'on', title: 'Down', message: 'Back soon', endsAt: null };
 
@@ -129,6 +130,8 @@ test('admin route: owner-only, fail-closed without password, origin check, 409, 
   assert.match(layout, /activeMaintenanceForVisitor\(owner\)/);
   assert.match(layout, /renderMaintenanceHtml/);
   assert.match(chatRoute, /maintenanceApiBlock/);
+  assert.match(loginRoute, /await cookies\(\)/, 'admin login must await cookies() on Next 15');
+  assert.doesNotMatch(loginRoute, /cookies\(\)\.set/, 'sync cookies().set fails on Next 15');
 });
 
 test('upcomingStart: warns only within warnMinutes before start', () => {
