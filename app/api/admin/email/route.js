@@ -1,6 +1,7 @@
 import { isAdmin } from '../../../../lib/auth.js';
 import { emailConfigured, fromAddress, updateFrom, contactInbox, sendBulk, sendEmail } from '../../../../lib/email';
 import { listSubscribers, validEmail } from '../../../../lib/subscribers';
+import { pushCapped, listJSON } from '../../../../lib/db';
 import { announcementEmail, contactEmail, statusEmail, updateEmail } from '../../../../lib/email-templates';
 import { updates, getUpdate } from '../../../dev-updates/data';
 
@@ -38,6 +39,7 @@ export async function GET(request) {
     },
     subscribers: subscribers.slice(0, 300).map((person) => ({ email: person.email, topics: person.topics, createdAt: person.createdAt, source: person.source })),
     updates: updates.map(({ slug, title, date }) => ({ slug, title, date })),
+    logs: await listJSON('email:log', 50).catch(() => []),
   });
 }
 
@@ -54,6 +56,7 @@ export async function POST(req) {
     const people = subscribers.filter((person) => person.topics?.includes('updates'));
     if (!people.length) return Response.json({ ok: true, sent: 0, failed: 0, total: 0 });
     const result = await sendBulk({ recipients: people, build: (person) => updateEmail(update, { token: person.token }), limit: 300, from: updateFrom() });
+    await pushCapped('email:log', { action: 'send-update', slug: update.slug, sent: result.sent, failed: result.failed, total: result.total, error: result.error || null, attempts: result.attempts || null, at: Date.now() }).catch(() => {});
     return Response.json({ ok: result.ok, sent: result.sent, failed: result.failed, total: result.total, ...(result.error ? { error: result.error } : {}) });
   }
 
@@ -76,6 +79,7 @@ export async function POST(req) {
       if (result.ok) sent++;
       else failures.push(`${template}: ${result.error}`);
     }
+    await pushCapped('email:log', { action: 'test', to, sent, failed: failures.length, total: messages.length, error: failures[0] || null, at: Date.now() }).catch(() => {});
     return Response.json({
       ok: failures.length === 0,
       sent,
@@ -95,6 +99,7 @@ export async function POST(req) {
     if (message.length < 10) return Response.json({ error: 'Write a message before sending.' }, { status: 400 });
     if (!subscribers.length) return Response.json({ ok: true, sent: 0, failed: 0, total: 0 });
     const result = await sendBulk({ recipients: subscribers, build: (person) => announcementEmail({ subject, message, token: person.token }), limit: 300 });
+    await pushCapped('email:log', { action: 'send', subject, sent: result.sent, failed: result.failed, total: result.total, error: result.error || null, attempts: result.attempts || null, at: Date.now() }).catch(() => {});
     return Response.json({ ok: result.ok, sent: result.sent, failed: result.failed, total: result.total, ...(result.error ? { error: result.error } : {}) });
   }
 

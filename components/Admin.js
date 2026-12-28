@@ -218,6 +218,22 @@ function MailSection({ active }) {
       </form>
       <p className={/failed|not configured|could not/i.test(status) ? 'err' : 'note'} role="status" aria-live="polite">{status}</p>
 
+      <h3>Recent email sends</h3>
+      {!data.logs?.length ? <p className="empty">No email sends logged yet.</p> : (
+        <div className="scroll"><table>
+          <thead><tr><th>When</th><th>Action</th><th>Sent</th><th>Failed</th><th>Error</th></tr></thead>
+          <tbody>{data.logs.map((log, index) => (
+            <tr key={index}>
+              <td>{log.at ? new Date(log.at).toLocaleString() : '—'}</td>
+              <td>{log.action || '—'}{log.slug ? ` (${log.slug})` : ''}{log.to ? ` to ${log.to}` : ''}</td>
+              <td>{log.sent ?? 0}/{log.total ?? 0}</td>
+              <td>{log.failed ?? 0}</td>
+              <td className="muted">{log.error || (log.attempts ? `${log.attempts} attempt(s)` : 'OK')}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+
       <h3>Subscribers</h3>
       {data.subscribers.length === 0 ? <p className="empty">No subscribers yet.</p> : (
         <div className="scroll"><table>
