@@ -409,6 +409,7 @@ export default function Admin() {
   const [providerRefreshError, setProviderRefreshError] = useState('');
   const providerRequest = useRef(false);
   const [activeSection, setActiveSection] = useState('training');
+  const [maintenanceActive, setMaintenanceActive] = useState(false);
 
   function selectSection(id) {
     setActiveSection(id);
@@ -420,6 +421,7 @@ export default function Admin() {
     const r = await fetch('/api/admin/data', { cache: 'no-store' });
     if (r.status === 401) { setAuth(false); return; }
     setAuth(true); setD(await r.json());
+    fetch('/api/maintenance/status', { cache: 'no-store' }).then((res) => res.json()).then((j) => setMaintenanceActive(Boolean(j?.active))).catch(() => {});
   }, []);
   useEffect(() => { load(); }, [load]);
   const loadProviderHealth = useCallback(async (quiet = false) => {
@@ -537,6 +539,7 @@ export default function Admin() {
 
   return (
     <div className="adm">
+      {maintenanceActive && <div className="adm-maint-banner" role="status" style={{ background: '#fbbf24', color: '#111827', padding: '8px 12px', borderRadius: '8px', margin: '0 0 12px', fontWeight: 600 }}>Maintenance mode is on. Visitors see the maintenance page.</div>}
       <header className="admbar">
         <h1>SYNTH Learning Studio</h1>
       </header>

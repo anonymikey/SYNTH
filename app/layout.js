@@ -4,6 +4,7 @@ import { Sora, Inter } from 'next/font/google';
 import { activeMaintenanceForVisitor } from '../lib/maintenance.js';
 import { renderMaintenanceHtml } from '../lib/maintenance-config.js';
 import { isOwnerSession } from '../lib/auth.js';
+import MaintenanceWarning from '../components/MaintenanceWarning.js';
 
 const head = Sora({ subsets: ['latin'], variable: '--font-head', display: 'swap' });
 const body = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
@@ -26,5 +27,5 @@ export default async function RootLayout({ children }) {
       </body></html>
     );
   }
-  return (<html lang="en" className={`${head.variable} ${body.variable}`}><body>{children}</body></html>);
+  return (<html lang="en" className={`${head.variable} ${body.variable}`}><body><MaintenanceWarning />{children}</body></html>);
 }
