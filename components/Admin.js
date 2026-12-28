@@ -539,7 +539,7 @@ export default function Admin() {
 
   return (
     <div className="adm">
-      {maintenanceActive && <div className="adm-maint-banner" role="status" style={{ background: '#fbbf24', color: '#111827', padding: '8px 12px', borderRadius: '8px', margin: '0 0 12px', fontWeight: 600 }}>Maintenance mode is on. Visitors see the maintenance page.</div>}
+      {maintenanceActive && <div className="adm-maint-banner" role="status" style={{ background: '#fbbf24', color: '#111827', padding: '8px 12px', borderRadius: '8px', margin: '0 0 12px', fontWeight: 600 }}>You are in maintenance mode.</div>}
       <header className="admbar">
         <h1>SYNTH Learning Studio</h1>
       </header>
