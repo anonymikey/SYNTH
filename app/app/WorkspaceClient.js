@@ -11,6 +11,7 @@ import NotificationManager from '../../components/NotificationManager';
 import WorkspaceBackground from '../../components/WorkspaceBackground';
 import { listSaved, loadSaved, deleteSaved, updateSaved } from '../../lib/saved-client';
 import { getProfile } from '../../lib/profile-client';
+import FirstRunChecklist from '../../components/FirstRunChecklist';
 
 const PIN_KEY = 'synth-sidebar-pinned';
 
@@ -239,6 +240,7 @@ export default function WorkspaceClient({ user }) {
             {profileAvatar ? <img className="top-avatar-img" src={profileAvatar} alt="" /> : <span className="top-avatar-initial">{(profileName || user?.email || 'S').charAt(0).toUpperCase()}</span>}
           </button>
         </header>
+        <FirstRunChecklist onOpenSettings={openSettings} />
         <MaintenanceBanner />
         {tab === 'chat' && <CapabilityBanner variant="assistant" />}
         <div className="workspace-view chat-workspace" hidden={tab !== 'chat'}><Chat seed={seed.tab === 'chat' ? seed.q : ''} resetKey={chatReset} opened={openedChat} onSaved={(id) => { setActiveChatId(id); void refreshChats(); }} /></div>

@@ -98,6 +98,9 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [deleteDelay, setDeleteDelay] = useState(3);
   const [profile, setProfile] = useState(null);
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileError, setProfileError] = useState('');
@@ -157,6 +160,15 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
   }, [prefs, ready, onBackgroundEffectChange]);
 
   useEffect(() => () => toastTimers.current.forEach(clearTimeout), []);
+
+  useEffect(() => {
+    if (!deleteOpen) { setDeleteDelay(3); return; }
+    setDeleteDelay(3);
+    const timer = setInterval(() => {
+      setDeleteDelay((current) => (current > 0 ? current - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [deleteOpen]);
 
   useEffect(() => {
     if (!open || activeTab !== 'account' || profile) return undefined;
@@ -268,9 +280,32 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
     requestAnimationFrame(() => tabButtons.current[next]?.focus());
   }
 
+  async function exportAccount() {
+    setExportBusy(true);
+    setExportError('');
+    try {
+      const response = await fetch('/api/account/export', { cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Export failed.');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'synth-account-export.json';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Your account data could not be exported.');
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
   async function deleteAccount() {
     if (deleteConfirm.trim().toUpperCase() !== 'DELETE') { setDeleteError('Type DELETE to confirm.'); return; }
+    if (deleteDelay > 0) { setDeleteError('Please wait a moment before deleting.'); return; }
     setDeleteBusy(true);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
     setDeleteError('');
     try {
       const response = await fetch('/api/account', { method: 'DELETE', headers: { 'Content-Type': 'application/json' } });
@@ -466,6 +501,10 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
                       <p>Permanently delete your account and all saved chats and projects. This cannot be undone.</p>
                     </div>
                     <button type="button" className="danger-btn" onClick={() => setDeleteOpen(true)}>Delete account</button>
+                    <button type="button" className="settings-wallpaper-button" onClick={() => void exportAccount()} disabled={exportBusy}>
+                      {exportBusy ? 'Exporting…' : 'Export account data'}
+                    </button>
+                    {exportError && <p className="settings-wallpaper-error" role="alert">{exportError}</p>}
                   </div>
                 </section>
               </div>
@@ -496,7 +535,7 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
               <span>This cannot be undone.</span>
               <div>
                 <button type="button" className="settings-reset" onClick={() => setDeleteOpen(false)} disabled={deleteBusy}>Cancel</button>
-                <button type="button" className="danger-btn" onClick={deleteAccount} disabled={deleteBusy || deleteConfirm.trim().toUpperCase() !== 'DELETE'}>{deleteBusy ? 'Deleting…' : 'Delete account'}</button>
+                <button type="button" className="danger-btn" onClick={deleteAccount} disabled={deleteBusy || deleteDelay > 0 || deleteConfirm.trim().toUpperCase() !== 'DELETE'}>{deleteBusy ? 'Deleting…' : deleteDelay > 0 ? `Wait ${deleteDelay}s` : 'Delete account'}</button>
               </div>
             </footer>
           </section>
