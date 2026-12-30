@@ -501,10 +501,12 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
                       <p>Permanently delete your account and all saved chats and projects. This cannot be undone.</p>
                     </div>
                     <button type="button" className="danger-btn" onClick={() => setDeleteOpen(true)}>Delete account</button>
-                    <button type="button" className="settings-wallpaper-button" onClick={() => void exportAccount()} disabled={exportBusy}>
-                      {exportBusy ? 'Exporting…' : 'Export account data'}
-                    </button>
-                    {exportError && <p className="settings-wallpaper-error" role="alert">{exportError}</p>}
+                    <div className="danger-export">
+                      <button type="button" className="settings-wallpaper-button" onClick={() => void exportAccount()} disabled={exportBusy}>
+                        {exportBusy ? 'Exporting…' : 'Export account data'}
+                      </button>
+                      {exportError && <p className="settings-wallpaper-error" role="alert">{exportError}</p>}
+                    </div>
                   </div>
                 </section>
               </div>

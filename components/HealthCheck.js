@@ -46,7 +46,3 @@ export default function HealthCheck() {
     </main>
   );
 }
-
-// Aliases for common names.
-export { default as HealthStatus } from './HealthCheck';
-export { default as HealthDashboard } from './HealthCheck';

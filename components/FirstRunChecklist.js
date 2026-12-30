@@ -63,6 +63,3 @@ export default function FirstRunChecklist({ onOpenSettings }) {
     </aside>
   );
 }
-
-export { default as OnboardingChecklist } from './FirstRunChecklist';
-export { default as FirstRunGuide } from './FirstRunChecklist';

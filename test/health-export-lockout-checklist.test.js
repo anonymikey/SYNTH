@@ -92,7 +92,7 @@ test('admin login has per-IP rate limiting, a five-failure lockout, and a short 
   assert.match(adminLogin, /status: 500/);
 });
 
-test('first-run checklist stores progress, opens once, and exposes common aliases', () => {
+test('first-run checklist stores progress and opens once', () => {
   assert.match(checklist, /const STORAGE_KEY = 'synth-first-run-checklist-v1'/);
   assert.match(checklist, /localStorage\.getItem\('synth-first-run-seen'\) !== '1'/);
   assert.match(checklist, /localStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(next\)\)/);
@@ -101,8 +101,6 @@ test('first-run checklist stores progress, opens once, and exposes common aliase
   assert.match(checklist, /role="region" aria-label="First-run checklist"/);
   assert.match(checklist, /onOpenSettings && \(/);
   assert.match(checklist, /onOpenSettings\('personalization'\)/);
-  assert.match(checklist, /export \{ default as OnboardingChecklist \}/);
-  assert.match(checklist, /export \{ default as FirstRunGuide \}/);
   for (const id of ['chat', 'project', 'settings', 'export']) {
     assert.match(checklist, new RegExp(`id: '${id}'`));
   }
