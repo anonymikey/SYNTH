@@ -76,8 +76,7 @@ export default function Landing({ supabaseUrl, supabaseKey }) {
         <Link href="/" className="logo"><img src="/logo-mark.png" alt="" /><span>SYNTH</span></Link>
         <nav className="links" aria-label="Main">{NAV.map(([n, h]) => <a key={n} href={h} onClick={() => setMenu(false)}>{n}</a>)}<Link href="/dev-updates" onClick={() => setMenu(false)}>Dev updates</Link></nav>
         <div className="navcta">
-          <Link href="#signup" className="navlink">Create free account</Link>
-          <Link href="/login" className="navlink">Log in</Link>
+          <Link href="/login" className="navlink">Sign in</Link>
           <Link href="/app" className="btn solid">Open workspace</Link>
           <button className="menubtn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <Close /> : <Menu />}</button>
         </div>
