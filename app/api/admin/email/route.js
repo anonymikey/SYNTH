@@ -1,6 +1,7 @@
 import { isAdmin } from '../../../../lib/auth.js';
 import { emailConfigured, fromAddress, updateFrom, contactInbox, sendBulk, sendEmail } from '../../../../lib/email';
-import { listSubscribers, validEmail } from '../../../../lib/subscribers';
+import { listSubscribers, validEmail, subscribeAccount } from '../../../../lib/subscribers';
+import { listProfiles } from '../../../../lib/idle-accounts.js';
 import { pushCapped, listJSON } from '../../../../lib/db';
 import { announcementEmail, contactEmail, statusEmail, updateEmail } from '../../../../lib/email-templates';
 import { updates, getUpdate } from '../../../dev-updates/data';
@@ -58,6 +59,21 @@ export async function POST(req) {
     const result = await sendBulk({ recipients: people, build: (person) => updateEmail(update, { token: person.token }), limit: 300, from: updateFrom() });
     await pushCapped('email:log', { action: 'send-update', slug: update.slug, sent: result.sent, failed: result.failed, total: result.total, error: result.error || null, attempts: result.attempts || null, at: Date.now() }).catch(() => {});
     return Response.json({ ok: result.ok, sent: result.sent, failed: result.failed, total: result.total, ...(result.error ? { error: result.error } : {}) });
+  }
+
+  if (action === 'sync-accounts') {
+    const profiles = await listProfiles();
+    const result = { added: 0, updated: 0, skipped: 0, unsubscribed: 0, failed: 0 };
+    for (const profile of profiles) {
+      const outcome = await subscribeAccount(profile?.email);
+      if (!outcome.ok) result.failed++;
+      else if (outcome.skipped === 'unsubscribed') result.unsubscribed++;
+      else if (outcome.created) result.added++;
+      else if (outcome.changed) result.updated++;
+      else result.skipped++;
+    }
+    await pushCapped('email:log', { action: 'sync-accounts', ...result, total: profiles.length, error: null, at: Date.now() }).catch(() => {});
+    return Response.json({ ok: result.failed === 0, ...result, total: profiles.length });
   }
 
   if (action === 'test') {

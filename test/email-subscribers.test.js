@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 // The unsubscribe HMAC reads this at call time; set it before the module is imported for clarity.
 process.env.EMAIL_UNSUBSCRIBE_SECRET = 'test-unsubscribe-secret';
-const { subscribe, listSubscribers, unsubscribe, unsubscribeToken, validEmail, TOPICS } = await import('../lib/subscribers.js');
+const { subscribe, subscribeAccount, readAccountTopics, setAccountTopics, listSubscribers, unsubscribe, unsubscribeToken, validEmail, TOPICS } = await import('../lib/subscribers.js');
 
 test('validEmail rejects addresses that could never receive mail', () => {
   for (const bad of ['', '   ', 'nope', 'a@b', 'a@b.c', 'two@@words.com', 'spaces in@mail.com', 'person@exa\nmple.com', `${'x'.repeat(250)}@mail.com`]) {
@@ -82,4 +82,81 @@ test('unsubscribe tokens are stable per address and change only with the secret'
 
   process.env.EMAIL_UNSUBSCRIBE_SECRET = 'test-unsubscribe-secret';
   assert.equal(unsubscribeToken('person@example.com'), token);
+});
+
+test('an account email joins both lists automatically once and keeps its original source', async () => {
+  const first = await subscribeAccount('  New.Account@Example.com ');
+  assert.equal(first.ok, true);
+  assert.equal(first.created, true);
+  assert.deepEqual(first.topics, ['updates', 'status']);
+  assert.equal(first.token, unsubscribeToken('new.account@example.com'));
+  const stored = (await listSubscribers()).find((person) => person.email === 'new.account@example.com');
+  assert.equal(stored.source, 'account');
+
+  const again = await subscribeAccount('new.account@example.com');
+  assert.equal(again.ok, true);
+  assert.equal(again.created, false);
+  assert.equal(again.changed, false);
+  assert.deepEqual(again.topics, ['updates', 'status']);
+
+  const partial = await subscribe('partial.account@example.com', { topics: ['status'], source: 'status' });
+  const kept = await subscribeAccount('partial.account@example.com');
+  assert.equal(kept.created, false);
+  assert.equal(kept.changed, false);
+  assert.deepEqual(kept.topics, ['status'], 'an existing choice is not changed by a sign-in');
+  const record = (await listSubscribers()).find((person) => person.email === 'partial.account@example.com');
+  assert.equal(record.source, 'status', 'the original signup source is kept');
+  assert.equal(record.token, partial.token, 'the unsubscribe token stays the same');
+
+  assert.deepEqual(await subscribeAccount('bad-email'), { ok: false, error: 'invalid_email' });
+  assert.deepEqual(await subscribeAccount(''), { ok: false, error: 'invalid_email' });
+});
+
+test('an unsubscribed account is not added again until it opts in through a form', async () => {
+  const join = await subscribeAccount('left.account@example.com');
+  const left = await unsubscribe(join.token);
+  assert.equal(left.ok, true);
+
+  const skipped = await subscribeAccount('left.account@example.com');
+  assert.equal(skipped.ok, true);
+  assert.equal(skipped.created, false);
+  assert.equal(skipped.skipped, 'unsubscribed');
+  assert.equal((await listSubscribers()).some((person) => person.email === 'left.account@example.com'), false);
+
+  const optIn = await subscribe('left.account@example.com', { topics: ['updates'] });
+  assert.equal(optIn.ok, true);
+  assert.equal(optIn.created, true);
+  const back = await subscribeAccount('left.account@example.com');
+  assert.equal(back.ok, true);
+  assert.equal(back.changed, false);
+  assert.deepEqual(back.topics, ['updates'], 'a sign-in does not add a topic the person left out');
+});
+
+test('a user can turn update and status emails on or off for an account', async () => {
+  assert.deepEqual(await setAccountTopics('bad-email', ['updates']), { ok: false, error: 'invalid_email' });
+  assert.deepEqual(await readAccountTopics('bad-email'), { ok: false, error: 'invalid_email' });
+
+  await subscribeAccount('settings.account@example.com');
+  assert.deepEqual(await readAccountTopics('settings.account@example.com'), { ok: true, updates: true, status: true, topics: ['updates', 'status'] });
+
+  const off = await setAccountTopics('settings.account@example.com', []);
+  assert.equal(off.ok, true);
+  assert.deepEqual([off.updates, off.status], [false, false]);
+  assert.deepEqual(await readAccountTopics('settings.account@example.com'), { ok: true, updates: false, status: false, topics: [] });
+  assert.equal((await listSubscribers()).some((person) => person.email === 'settings.account@example.com'), false, 'no topics means no mail and no subscriber row');
+
+  const again = await subscribeAccount('settings.account@example.com');
+  assert.deepEqual(again.topics, [], 'a later sign-in does not switch mail back on');
+
+  const onlyStatus = await setAccountTopics('settings.account@example.com', ['status', 'billing']);
+  assert.equal(onlyStatus.ok, true);
+  assert.deepEqual([onlyStatus.updates, onlyStatus.status], [false, true]);
+  assert.equal((await listSubscribers({ topic: 'status' })).some((person) => person.email === 'settings.account@example.com'), true);
+  assert.equal((await listSubscribers({ topic: 'updates' })).some((person) => person.email === 'settings.account@example.com'), false);
+
+  const { token } = await subscribeAccount('settings.account@example.com');
+  await unsubscribe(token);
+  assert.deepEqual(await readAccountTopics('settings.account@example.com'), { ok: true, updates: false, status: false, topics: [] });
+  await setAccountTopics('settings.account@example.com', ['updates', 'status']);
+  assert.equal((await listSubscribers({ topic: 'updates' })).some((person) => person.email === 'settings.account@example.com'), true, 'turning mail on in Settings clears an unsubscribe');
 });

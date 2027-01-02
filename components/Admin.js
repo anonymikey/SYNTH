@@ -154,6 +154,23 @@ function MailSection({ active }) {
     } finally { setBusy(''); load(); }
   }
 
+  async function syncAccounts() {
+    if (busy) return;
+    setBusy('sync'); setStatus('');
+    try {
+      const response = await post('/api/admin/email', { action: 'sync-accounts' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.error) throw new Error(result.error || 'Accounts could not be added.');
+      const parts = [`${result.added} added`, `${result.updated} updated`];
+      if (result.skipped) parts.push(`${result.skipped} already on the list`);
+      if (result.unsubscribed) parts.push(`${result.unsubscribed} unsubscribed`);
+      if (result.failed) parts.push(`${result.failed} failed`);
+      setStatus(`Accounts checked: ${result.total} total, ${parts.join(', ')}.`);
+    } catch (failure) {
+      setStatus(`Sync failed: ${safeFrontendText(failure.message || failure)}`);
+    } finally { setBusy(''); load(); }
+  }
+
   async function sendTest(event) {
     event.preventDefault();
     const to = testTo.trim();
@@ -180,7 +197,7 @@ function MailSection({ active }) {
   return (
     <section className="admin-mail">
       <h2>Subscribers &amp; email</h2>
-      <p className="muted">Outage notices and Dev update emails go to people who subscribed on the <a href="/status" target="_blank" rel="noreferrer">status</a> and <a href="/dev-updates" target="_blank" rel="noreferrer">Dev updates</a> pages. Contact form messages go to {data.inbox}.</p>
+      <p className="muted">Every SYNTH account is subscribed to Dev updates and outage notices automatically on its first workspace visit. Visitors can also subscribe on the <a href="/status" target="_blank" rel="noreferrer">status</a> and <a href="/dev-updates" target="_blank" rel="noreferrer">Dev updates</a> pages. Contact form messages go to {data.inbox}.</p>
       {!data.configured && <p className="err">Email is not configured. Add <code>RESEND_API_KEY</code> and <code>RESEND_FROM</code> (a verified Resend domain) to send mail.</p>}
       <div className="stats">
         <div><b>{data.counts.total}</b>subscribers</div>
@@ -188,6 +205,12 @@ function MailSection({ active }) {
         <div><b>{data.counts.updates}</b>Dev update subscribers</div>
       </div>
       {data.from && <p className="muted">Sending as {safeFrontendText(data.from)}.</p>}
+
+      <h3>Account emails</h3>
+      <div className="row admin-mail-send">
+        <button className="primary" type="button" onClick={syncAccounts} disabled={!!busy}>{busy === 'sync' ? 'Syncing…' : 'Add existing accounts to the list'}</button>
+        <span className="muted">New accounts join both lists on their first workspace visit. Use this once to add older accounts. People who unsubscribed stay out.</span>
+      </div>
 
       <h3>Send a Dev update</h3>
       <div className="row admin-mail-send">

@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import WorkspaceClient from './WorkspaceClient';
 import { getCurrentUser, createSupabaseServerClient } from '../../lib/supabase/server';
 import { supabaseConfig } from '../../lib/supabase/config';
+import { subscribeAccount } from '../../lib/subscribers';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +20,9 @@ export default async function Page({ searchParams }) {
     const next = '/app' + (query.toString() ? `?${query}` : '');
     redirect(`/signup?next=${encodeURIComponent(next)}`);
   }
+  // Every account joins the Dev updates and status email lists on its first workspace visit.
+  // Runs after the response so the page never waits on Redis; it never throws.
+  if (user.email) after(() => subscribeAccount(user.email));
   let profile = null;
   try {
     const supabase = await createSupabaseServerClient();

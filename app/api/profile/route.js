@@ -1,6 +1,7 @@
 import { maintenanceApiBlock } from '../../../lib/maintenance.js';
 import { authSaved, originRejected, send, readSavedBody } from '../../../lib/saved-api.js';
 import { isSafeAvatarDataUrl } from '../../../lib/avatar.js';
+import { subscribeAccount } from '../../../lib/subscribers.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,8 @@ export async function GET(request) {
   if (blocked) return blocked;
   const auth = await authSaved(request);
   if (auth.response) return auth.response;
+  // Keep the account on both email lists, even if the workspace page was skipped.
+  try { await subscribeAccount(auth.user.email); } catch {}
   try {
     const { data, error } = await auth.supabase
       .from('profiles')

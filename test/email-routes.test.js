@@ -112,3 +112,65 @@ test('the Dev update cron mails once, stays behind CRON_SECRET and never re-send
   assert.match(updatesCron, /limit: RECIPIENT_LIMIT/);
   assert.match(updatesCron, /listSubscribers\(\{ topic: 'updates' \}\)/);
 });
+
+test('every account joins both email lists automatically and admin can sync older accounts', () => {
+  const page = read('../app/app/page.js');
+  const profileRoute = read('../app/api/profile/route.js');
+  const idleAccounts = read('../lib/idle-accounts.js');
+  const adminUi = read('../components/Admin.js');
+  const vercel = JSON.parse(read('../vercel.json'));
+
+  assert.match(page, /import \{ after \} from 'next\/server'/);
+  assert.match(page, /import \{ subscribeAccount \} from '\.\.\/\.\.\/lib\/subscribers'/);
+  assert.match(page, /if \(user\.email\) after\(\(\) => subscribeAccount\(user\.email\)\)/);
+  assert.match(profileRoute, /subscribeAccount\(auth\.user\.email\)/);
+  assert.match(idleAccounts, /export async function listProfiles\(\)/);
+
+  assert.match(adminRoute, /import \{ listSubscribers, validEmail, subscribeAccount \} from '\.\.\/\.\.\/\.\.\/\.\.\/lib\/subscribers'/);
+  assert.match(adminRoute, /import \{ listProfiles \} from '\.\.\/\.\.\/\.\.\/\.\.\/lib\/idle-accounts\.js'/);
+  assert.match(adminRoute, /action === 'sync-accounts'/);
+  assert.match(adminRoute, /await listProfiles\(\)/);
+  assert.match(adminRoute, /subscribeAccount\(profile\?\.email\)/);
+  assert.match(adminRoute, /action: 'sync-accounts'/);
+
+  assert.match(adminUi, /Every SYNTH account is subscribed to Dev updates and outage notices automatically/);
+  assert.match(adminUi, /Add existing accounts to the list/);
+  assert.match(adminUi, /action: 'sync-accounts'/);
+
+  assert.ok(vercel.crons.some((cron) => cron.path === '/api/cron/updates'), 'Dev updates stay on a schedule');
+  assert.ok(vercel.crons.some((cron) => cron.path === '/api/cron/status'), 'status changes are checked on a schedule');
+  assert.ok(vercel.crons.some((cron) => cron.path === '/api/cron/accounts'), 'idle warnings stay on a schedule');
+});
+
+test('Settings lets a signed-in user switch Dev update and status emails on or off', () => {
+  const accountEmail = read('../app/api/account/email/route.js');
+  const emailSettings = read('../components/EmailSettings.js');
+  const personalization = read('../components/Personalization.js');
+
+  for (const action of ['GET', 'POST']) {
+    assert.ok(accountEmail.includes(`export async function ${action}`), `${action} handler is missing`);
+  }
+  assert.match(accountEmail, /maintenanceApiBlock\('\/api\/account\/email', request \?\? null\)/);
+  assert.match(accountEmail, /const auth = await authSaved\(request\);/);
+  assert.match(accountEmail, /if \(auth\.response\) return auth\.response;/);
+  assert.match(accountEmail, /originRejected\(request, auth\.route\)/);
+  assert.match(accountEmail, /readAccountTopics\(auth\.user\.email\)/);
+  assert.match(accountEmail, /setAccountTopics\(auth\.user\.email, topics\)/);
+  assert.match(accountEmail, /parsed\.body\.updates === true/);
+  assert.match(accountEmail, /parsed\.body\.status === true/);
+  assert.match(accountEmail, /\}, 400\)/);
+  assert.match(accountEmail, /\}, 500\)/);
+  assert.doesNotMatch(accountEmail, /process\.env|RESEND|console\./);
+  assert.doesNotMatch(accountEmail, /token/, 'the account API never exposes an unsubscribe token');
+
+  assert.match(emailSettings, /fetch\('\/api\/account\/email', \{ cache: 'no-store' \}\)/);
+  assert.match(emailSettings, /method: 'POST'/);
+  assert.match(emailSettings, /role="switch"/);
+  assert.match(emailSettings, /aria-checked=\{prefs\[choice\.id\]\}/);
+  assert.match(emailSettings, /title: 'Dev updates'/);
+  assert.match(emailSettings, /title: 'Service status'/);
+  assert.match(emailSettings, /Both email choices are off/);
+  assert.match(personalization, /import EmailSettings from '\.\/EmailSettings'/);
+  assert.match(personalization, /<EmailSettings \/>/, 'the switches live in the Settings dialog');
+  assert.match(read('../app/globals.css'), /\.email-switch \+ \.email-switch\{margin-top:8px\}/);
+});

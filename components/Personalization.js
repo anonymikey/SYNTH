@@ -7,6 +7,7 @@ import { getProfile, updateProfile } from '../lib/profile-client';
 import { Check, Close, Settings as SettingsIcon } from '../lib/icons';
 import { freshBadges, clearBadge } from '../lib/newbadge';
 import NotificationSettings from './NotificationSettings';
+import EmailSettings from './EmailSettings';
 import IntegrationsSettings from './IntegrationsSettings';
 
 const STORAGE_KEY = 'synth-personalization-v1';
@@ -472,6 +473,7 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
                 </section>
               </div>
               <div id="settings-panel-notification" role="tabpanel" aria-labelledby="settings-tab-notification" tabIndex={0} hidden={activeTab !== 'notification'}>
+                <EmailSettings />
                 <NotificationSettings />
               </div>
               <div id="settings-panel-integrations" role="tabpanel" aria-labelledby="settings-tab-integrations" tabIndex={0} hidden={activeTab !== 'integrations'}>
