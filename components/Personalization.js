@@ -261,6 +261,12 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
     setOpen(true);
   }
 
+  // The tour listens for this event and starts the chosen product tour from step one.
+  function replayTour(tour) {
+    setOpen(false);
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent('synth:start-tour', { detail: { tour } })), 80);
+  }
+
   // A card in the Integrations tab closes Settings and opens the panel that owns that service.
   function openIntegrationPanel(panel) {
     if (!panel) return;
@@ -456,6 +462,13 @@ export default function Personalization({ onBackgroundEffectChange, pinned = fal
                     <span className="settings-switch-track" aria-hidden="true"><i /></span>
                     <span className="settings-switch-copy"><b>Reduce motion</b><small>{reduceMotion ? 'Animations are off.' : 'Sidebar, dialogs and icons animate.'}</small></span>
                   </button>
+                </section>
+                <section className="pref-section">
+                  <div className="pref-heading"><div><h3>Guided tours</h3><p>Walk through SYNTH Assistant or SYNTHCODE again, step by step.</p></div></div>
+                  <div className="onboarding-replay-group">
+                    <button type="button" className="settings-wallpaper-button onboarding-replay" onClick={() => replayTour('assistant')}>Replay Assistant tour</button>
+                    <button type="button" className="settings-wallpaper-button onboarding-replay" onClick={() => replayTour('code')}>Replay SYNTHCODE tour</button>
+                  </div>
                 </section>
               </div>
               <div id="settings-panel-notification" role="tabpanel" aria-labelledby="settings-tab-notification" tabIndex={0} hidden={activeTab !== 'notification'}>

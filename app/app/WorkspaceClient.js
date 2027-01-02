@@ -12,6 +12,7 @@ import WorkspaceBackground from '../../components/WorkspaceBackground';
 import { listSaved, loadSaved, deleteSaved, updateSaved } from '../../lib/saved-client';
 import { getProfile } from '../../lib/profile-client';
 import FirstRunChecklist from '../../components/FirstRunChecklist';
+import OnboardingTour from '../../components/OnboardingTour';
 
 const PIN_KEY = 'synth-sidebar-pinned';
 
@@ -34,6 +35,7 @@ export default function WorkspaceClient({ user }) {
   const [openedProject, setOpenedProject] = useState(null);
   const [activeChatId, setActiveChatId] = useState('');
   const [activeProjectId, setActiveProjectId] = useState('');
+  const [tourActive, setTourActive] = useState(false);
   const openCounter = useRef(0);
   const timer = useRef(null);
 
@@ -110,12 +112,19 @@ export default function WorkspaceClient({ user }) {
     if (peek) { setPeek(false); setManual(false); } else { setPeek(true); setManual(true); }
   };
   const closeSidebar = () => { setDrawer(false); setManual(false); setPeek(false); };
+  // The onboarding tour opens the sidebar for the steps that point at it.
+  const setTourSidebar = useCallback((open) => {
+    clearTimeout(timer.current);
+    if (window.matchMedia('(max-width:900px)').matches) { setDrawer(open); return; }
+    setPeek(open);
+    setManual(open);
+  }, []);
   const openBuilderMenu = () => {
     clearTimeout(timer.current);
     if (window.matchMedia('(max-width:900px)').matches || window.matchMedia('(hover:none)').matches) setDrawer(true);
     else { setPeek(true); setManual(true); }
   };
-  const choose = (k) => { setTab(k); setDrawer(false); };
+  const choose = useCallback((k) => { setTab(k); setDrawer(false); }, []);
   const title = tab === 'build' ? 'SYNTHCODE' : 'SYNTH ASSISTANT';
 
   // Sidebar actions. Panels live inside SYNTHCODE, so the sidebar asks it to open one.
@@ -240,7 +249,7 @@ export default function WorkspaceClient({ user }) {
             {profileAvatar ? <img className="top-avatar-img" src={profileAvatar} alt="" /> : <span className="top-avatar-initial">{(profileName || user?.email || 'S').charAt(0).toUpperCase()}</span>}
           </button>
         </header>
-        <FirstRunChecklist onOpenSettings={openSettings} />
+        {!tourActive && <FirstRunChecklist onOpenSettings={openSettings} />}
         <MaintenanceBanner />
         {tab === 'chat' && <CapabilityBanner variant="assistant" />}
         <div className="workspace-view chat-workspace" hidden={tab !== 'chat'}><Chat seed={seed.tab === 'chat' ? seed.q : ''} resetKey={chatReset} opened={openedChat} onSaved={(id) => { setActiveChatId(id); void refreshChats(); }} /></div>
@@ -248,6 +257,7 @@ export default function WorkspaceClient({ user }) {
       </main>
 
       <WorkspaceSearch open={searchOpen} onClose={() => setSearchOpen(false)} onRun={runSearchAction} />
+      <OnboardingTour user={user} tab={tab} onSidebarChange={setTourSidebar} onActiveChange={setTourActive} onModeChange={choose} />
     </div>
   );
 }
