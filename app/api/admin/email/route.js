@@ -1,6 +1,6 @@
 import { isAdmin } from '../../../../lib/auth.js';
 import { emailConfigured, fromAddress, updateFrom, contactInbox, sendBulk, sendEmail } from '../../../../lib/email';
-import { listSubscribers, validEmail, subscribeAccount } from '../../../../lib/subscribers';
+import { listSubscribers, listAccountEmailStatuses, validEmail, subscribeAccount } from '../../../../lib/subscribers';
 import { listProfiles } from '../../../../lib/idle-accounts.js';
 import { pushCapped, listJSON } from '../../../../lib/db';
 import { announcementEmail, contactEmail, statusEmail, updateEmail } from '../../../../lib/email-templates';
@@ -28,6 +28,7 @@ export const maxDuration = 60;
 export async function GET(request) {
   if (!(await isAdmin(request))) return Response.json({ error: 'auth' }, { status: 401 });
   const subscribers = await listSubscribers();
+  const accounts = await listAccountEmailStatuses();
   return Response.json({
     configured: emailConfigured(),
     from: fromAddress(),
@@ -37,8 +38,11 @@ export async function GET(request) {
       total: subscribers.length,
       updates: subscribers.filter((person) => person.topics?.includes('updates')).length,
       status: subscribers.filter((person) => person.topics?.includes('status')).length,
+      off: accounts.filter((person) => person.state === 'off').length,
+      unsubscribed: accounts.filter((person) => person.state === 'unsubscribed').length,
     },
     subscribers: subscribers.slice(0, 300).map((person) => ({ email: person.email, topics: person.topics, createdAt: person.createdAt, source: person.source })),
+    accounts: accounts.slice(0, 500),
     updates: updates.map(({ slug, title, date }) => ({ slug, title, date })),
     logs: await listJSON('email:log', 50).catch(() => []),
   });

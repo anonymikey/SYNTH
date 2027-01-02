@@ -203,6 +203,7 @@ function MailSection({ active }) {
         <div><b>{data.counts.total}</b>subscribers</div>
         <div><b>{data.counts.status}</b>status alert subscribers</div>
         <div><b>{data.counts.updates}</b>Dev update subscribers</div>
+        <div><b>{(data.counts.off || 0) + (data.counts.unsubscribed || 0)}</b>opted out</div>
       </div>
       {data.from && <p className="muted">Sending as {safeFrontendText(data.from)}.</p>}
 
@@ -257,16 +258,20 @@ function MailSection({ active }) {
         </table></div>
       )}
 
-      <h3>Subscribers</h3>
-      {data.subscribers.length === 0 ? <p className="empty">No subscribers yet.</p> : (
+      <h3>Account email list</h3>
+      <p className="muted">Every account with a stored email choice. “Opted out” shows when a person turned both emails off in Settings or unsubscribed through a link. Turning mail back on clears the opt-out time.</p>
+      {!data.accounts?.length ? <p className="empty">No account emails yet.</p> : (
         <div className="scroll"><table>
-          <thead><tr><th>Email</th><th>Topics</th><th>Source</th><th>Joined</th></tr></thead>
-          <tbody>{data.subscribers.map((person) => (
+          <thead><tr><th>Email</th><th>Dev updates</th><th>Status emails</th><th>State</th><th>Source</th><th>Joined</th><th>Opted out</th></tr></thead>
+          <tbody>{data.accounts.map((person) => (
             <tr key={person.email}>
               <td>{person.email}</td>
-              <td>{(person.topics || []).join(', ') || '—'}</td>
+              <td>{person.updates ? 'Yes' : 'No'}</td>
+              <td>{person.status ? 'Yes' : 'No'}</td>
+              <td>{person.state === 'unsubscribed' ? 'Unsubscribed' : person.state === 'off' ? 'Turned off in Settings' : 'Subscribed'}</td>
               <td className="muted">{person.source || 'site'}</td>
               <td>{person.createdAt ? new Date(person.createdAt).toLocaleDateString() : '—'}</td>
+              <td>{person.optedOutAt ? new Date(person.optedOutAt).toLocaleString() : '—'}</td>
             </tr>
           ))}</tbody>
         </table></div>

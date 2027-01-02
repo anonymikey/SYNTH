@@ -126,7 +126,9 @@ test('every account joins both email lists automatically and admin can sync olde
   assert.match(profileRoute, /subscribeAccount\(auth\.user\.email\)/);
   assert.match(idleAccounts, /export async function listProfiles\(\)/);
 
-  assert.match(adminRoute, /import \{ listSubscribers, validEmail, subscribeAccount \} from '\.\.\/\.\.\/\.\.\/\.\.\/lib\/subscribers'/);
+  assert.match(adminRoute, /import \{ listSubscribers, listAccountEmailStatuses, validEmail, subscribeAccount \} from '\.\.\/\.\.\/\.\.\/\.\.\/lib\/subscribers'/);
+  assert.match(adminRoute, /const accounts = await listAccountEmailStatuses\(\)/);
+  assert.match(adminRoute, /accounts: accounts\.slice\(0, 500\)/, 'GET returns each account email choice with its opt-out time');
   assert.match(adminRoute, /import \{ listProfiles \} from '\.\.\/\.\.\/\.\.\/\.\.\/lib\/idle-accounts\.js'/);
   assert.match(adminRoute, /action === 'sync-accounts'/);
   assert.match(adminRoute, /await listProfiles\(\)/);
@@ -136,6 +138,10 @@ test('every account joins both email lists automatically and admin can sync olde
   assert.match(adminUi, /Every SYNTH account is subscribed to Dev updates and outage notices automatically/);
   assert.match(adminUi, /Add existing accounts to the list/);
   assert.match(adminUi, /action: 'sync-accounts'/);
+  assert.match(adminUi, /data\.accounts\.map/, 'admin shows the account email list');
+  assert.match(adminUi, /<th>Dev updates<\/th><th>Status emails<\/th><th>State<\/th>/, 'admin shows per-topic state and opt-out');
+  assert.match(adminUi, /<th>Opted out<\/th>/);
+  assert.match(adminUi, /person\.optedOutAt \? new Date\(person\.optedOutAt\)\.toLocaleString\(\) : '—'/);
 
   assert.ok(vercel.crons.some((cron) => cron.path === '/api/cron/updates'), 'Dev updates stay on a schedule');
   assert.ok(vercel.crons.some((cron) => cron.path === '/api/cron/status'), 'status changes are checked on a schedule');

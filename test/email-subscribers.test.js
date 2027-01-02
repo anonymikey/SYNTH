@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 // The unsubscribe HMAC reads this at call time; set it before the module is imported for clarity.
 process.env.EMAIL_UNSUBSCRIBE_SECRET = 'test-unsubscribe-secret';
-const { subscribe, subscribeAccount, readAccountTopics, setAccountTopics, listSubscribers, unsubscribe, unsubscribeToken, validEmail, TOPICS } = await import('../lib/subscribers.js');
+const { subscribe, subscribeAccount, readAccountTopics, setAccountTopics, listSubscribers, listAccountEmailStatuses, unsubscribe, unsubscribeToken, validEmail, TOPICS } = await import('../lib/subscribers.js');
 
 test('validEmail rejects addresses that could never receive mail', () => {
   for (const bad of ['', '   ', 'nope', 'a@b', 'a@b.c', 'two@@words.com', 'spaces in@mail.com', 'person@exa\nmple.com', `${'x'.repeat(250)}@mail.com`]) {
@@ -159,4 +159,46 @@ test('a user can turn update and status emails on or off for an account', async 
   assert.deepEqual(await readAccountTopics('settings.account@example.com'), { ok: true, updates: false, status: false, topics: [] });
   await setAccountTopics('settings.account@example.com', ['updates', 'status']);
   assert.equal((await listSubscribers({ topic: 'updates' })).some((person) => person.email === 'settings.account@example.com'), true, 'turning mail on in Settings clears an unsubscribe');
+});
+
+test('the admin audience list shows who gets each email and when they opted out', async () => {
+  const before = Date.now();
+  await subscribeAccount('audience.account@example.com');
+  let row = (await listAccountEmailStatuses()).find((person) => person.email === 'audience.account@example.com');
+  assert.equal(row.state, 'subscribed');
+  assert.equal(row.updates, true);
+  assert.equal(row.status, true);
+  assert.equal(row.optedOutAt, null);
+
+  const offAt = Date.now();
+  await setAccountTopics('audience.account@example.com', ['status']);
+  row = (await listAccountEmailStatuses()).find((person) => person.email === 'audience.account@example.com');
+  assert.equal(row.state, 'subscribed', 'one topic on is still subscribed');
+  assert.equal(row.updates, false);
+  assert.equal(row.status, true);
+  assert.equal(row.optedOutAt, null);
+
+  const bothOffAt = Date.now();
+  await setAccountTopics('audience.account@example.com', []);
+  row = (await listAccountEmailStatuses()).find((person) => person.email === 'audience.account@example.com');
+  assert.equal(row.state, 'off');
+  assert.equal(row.updates, false);
+  assert.equal(row.status, false);
+  assert.ok(row.optedOutAt >= bothOffAt && row.optedOutAt >= offAt && row.optedOutAt >= before, 'opting out records a time');
+
+  const { token } = await subscribeAccount('audience.left@example.com');
+  const leftAt = Date.now();
+  await unsubscribe(token);
+  row = (await listAccountEmailStatuses()).find((person) => person.email === 'audience.left@example.com');
+  assert.equal(row.state, 'unsubscribed');
+  assert.equal(row.updates, false);
+  assert.equal(row.status, false);
+  assert.ok(row.optedOutAt >= leftAt, 'the unsubscribe time is kept for the admin list');
+
+  await subscribe('audience.left@example.com', { topics: ['updates'] });
+  row = (await listAccountEmailStatuses()).find((person) => person.email === 'audience.left@example.com');
+  assert.equal(row.state, 'subscribed', 'a new opt-in replaces the old unsubscribe row');
+  assert.equal(row.updates, true);
+  assert.equal(row.status, false);
+  assert.equal(row.optedOutAt, null);
 });
